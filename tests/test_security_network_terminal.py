@@ -140,7 +140,16 @@ def test_records_json_output_has_no_raw_controls(capsys, raw, json_lines):
 
     entity = RecordEntity(entity_type="ORGANIZATION", name=HOSTILE, source="opencorporates")
     result = SearchResult(source="opencorporates", query="q", total_results=1, entities=[entity])
-    cli._print_search_result(result, "opencorporates", "q", 5, raw, json_lines, None)
+    provenance = {
+        "source": "opencorporates",
+        "query": "q",
+        "egress": "direct",
+        "retrieved_at": "2026-01-01T00:00:00Z",
+        "adapter": None,
+    }
+    cli._print_search_result(
+        result, "opencorporates", "q", 5, raw, json_lines, None, provenance=provenance
+    )
     out = capsys.readouterr().out
     assert _no_controls(out), repr(out)
     # The value is preserved, only escaped: it decodes back to the original.

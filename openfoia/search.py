@@ -16,9 +16,11 @@ Two optional adapter hooks, read with ``getattr`` so other adapters need nothing
   (OpenSanctions with its bulk file). It goes in ``SearchPlan.local``, not
   ``adapters``: it is not listed as contacted, needs no consent or Tor route,
   and its rows carry ``egress: "local"``.
-* ``match_confidence(entity)``: a real match score in 0..1 for a row. Only
-  then does the row get a ``confidence`` key; no other source has one, so no
-  other row gets it.
+* ``match_confidence(entity)``: a real match score in 0..1 for a row's
+  ``confidence``. Every other row has ``confidence: null``; none is invented.
+
+Rows are built by :func:`openfoia.results.entity_row`, the one row shape shared
+by every search output (see ``docs/SEARCH_RESULTS.md``).
 
 Results are untrusted third-party text. :func:`clean` (an alias of
 :func:`openfoia.termsafe.safe_text`) makes a value safe to print to a
@@ -31,11 +33,12 @@ import asyncio
 import logging
 import re
 from dataclasses import dataclass, field
-from datetime import UTC, date, datetime
+from datetime import date
 from typing import Any
 
 from . import net
 from .net import EgressPolicy, TorUnavailableError
+from .results import entity_row, utc_now
 from .termsafe import safe_text
 
 logger = logging.getLogger(__name__)
@@ -54,11 +57,6 @@ _ISO_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}")
 clean = safe_text
 
 
-def utc_now() -> str:
-    """Current UTC time as ISO-8601 with a Z suffix, to the second."""
-    return datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
-
-
 def parse_since(since: str | None) -> date | None:
     """YYYY-MM-DD as a date; ValueError for anything else."""
     if not since:
@@ -75,10 +73,6 @@ def _row_date(value: str | None) -> date | None:
         return date.fromisoformat(value[:10])
     except ValueError:
         return None
-
-
-def _opt_str(value: Any) -> str | None:
-    return None if value is None or value == "" else str(value)
 
 
 def _short(text: str) -> str:
@@ -308,30 +302,6 @@ async def ensure_route(policy: EgressPolicy) -> None:
         )
 
 
-def _row(
-    entity: Any, source: str, egress: str, retrieved_at: str, adapter: Any = None
-) -> dict[str, Any]:
-    from .cli import _compact_result  # lazy: circular import
-
-    c = _compact_result(entity)
-    row = {
-        "source": source,
-        "title": "" if c["title"] is None else str(c["title"]),
-        "url": _opt_str(c["url"]),
-        "snippet": "" if c["snippet"] is None else str(c["snippet"]),
-        "retrieved_at": retrieved_at,
-        "egress": egress,
-        "id": _opt_str(c["id"]),
-        "date": _opt_str(c["created"]),
-        "type": _opt_str(getattr(entity, "entity_type", None)),
-    }
-    score = getattr(adapter, "match_confidence", None)
-    value = score(entity) if callable(score) else None
-    if isinstance(value, int | float) and not isinstance(value, bool) and 0 <= value <= 1:
-        row["confidence"] = float(value)
-    return row
-
-
 async def run_search(
     plan: SearchPlan,
     *,
@@ -405,8 +375,14 @@ async def run_search(
             continue
         kept = []
         for entity in list(result.entities)[:limit]:
-            egress = "local" if source in plan.local else plan.egress
-            row = _row(entity, source, egress, retrieved_at, searched[source])
+            row = entity_row(
+                entity,
+                source=source,
+                query=plan.query,
+                egress="local" if source in plan.local else plan.egress,
+                retrieved_at=retrieved_at,
+                adapter=searched[source],
+            )
             row_date = _row_date(row["date"])
             if since_date and row_date and row_date < since_date:
                 status.older_than_since += 1

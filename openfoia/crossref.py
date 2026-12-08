@@ -36,6 +36,7 @@ from .records.opensanctions import KEY_ENV as OPENSANCTIONS_KEY_ENV
 from .records.propublica_nonprofit import ProPublicaNonprofitAdapter
 from .records.regulations import RegulationsGovAdapter
 from .records.usaspending import USASpendingAdapter
+from .results import utc_now
 
 logger = logging.getLogger(__name__)
 
@@ -50,6 +51,9 @@ class CrossRefHit:
     details: str
     url: str | None = None
     extra: dict[str, Any] = field(default_factory=dict)
+    #: When this machine received the source's answer (UTC, openfoia.results.utc_now).
+    #: Set by crossref_entities for every hit it reports.
+    retrieved_at: str | None = None
 
 
 @dataclass
@@ -169,6 +173,14 @@ def _deduplicate_entities(entities: list[Any]) -> list[Any]:
     return list(seen.values())
 
 
+def _stamped(hits: list[CrossRefHit]) -> list[CrossRefHit]:
+    """*hits* with retrieved_at set to now, the moment their source answered."""
+    now = utc_now()
+    for hit in hits:
+        hit.retrieved_at = hit.retrieved_at or now
+    return hits
+
+
 #: Sources that run entirely against local data — safe with no network.
 OFFLINE_SOURCES = frozenset({"icij", "opensanctions-local"})
 
@@ -269,7 +281,7 @@ async def crossref_entities(
             sources_checked.append(source_name)
             try:
                 source_hits = await checker(entity.normalized_text, entity.entity_type)
-                hits.extend(source_hits)
+                hits.extend(_stamped(source_hits))
                 source_statuses[source_name] = "matched" if source_hits else "checked"
             except _RateLimited:
                 logger.warning(
@@ -287,7 +299,7 @@ async def crossref_entities(
                 )
                 # A partially failed source still keeps whatever it did find:
                 # the status marks it incomplete, but real matches survive.
-                hits.extend(exc.partial_hits)
+                hits.extend(_stamped(exc.partial_hits))
                 if exc.stop_source:
                     exhausted_sources[source_name] = exc.stop_source
                 source_statuses[source_name] = f"ERRORED({exc.error_type})"
