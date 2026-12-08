@@ -16,9 +16,11 @@ Optional adapter hooks, read with ``getattr`` so other adapters need nothing:
   (OpenSanctions with its bulk file). It goes in ``SearchPlan.local``, not
   ``adapters``: it is not listed as contacted, needs no consent or Tor route,
   and its rows carry ``egress: "local"``.
-* ``match_confidence(entity)``: a real match score in 0..1 for a row. Only
-  then does the row get a ``confidence`` key; no other source has one, so no
-  other row gets it.
+* ``match_confidence(entity)``: a real match score in 0..1 for a row's
+  ``confidence``. Every other row has ``confidence: null``; none is invented.
+* ``search_hosts()``: the hosts a search sends the query to, for sources
+  whose hosts depend on the user's choice (ckan portals, the socrata catalog).
+  The warning names every one, and the preview lists them under ``hosts``.
 * ``egress_label`` (str): the row's ``egress`` when OpenFOIA's own hop is
   neither the plan's route nor local (``"loopback"``: the ``web`` source with
   SearXNG on this machine, which then sends the query on by its own route).
@@ -26,6 +28,9 @@ Optional adapter hooks, read with ``getattr`` so other adapters need nothing:
   receives and who sees it.
 * ``raw_response["partial_failure"]`` (str): the source answered, but part of
   it did not (SearXNG engines that failed); kept as the ``ok`` status's reason.
+
+Rows are built by :func:`openfoia.results.entity_row`, the one row shape shared
+by every search output (see ``docs/SEARCH_RESULTS.md``).
 
 Results are untrusted third-party text. :func:`clean` (an alias of
 :func:`openfoia.termsafe.safe_text`) makes a value safe to print to a
@@ -38,11 +43,12 @@ import asyncio
 import logging
 import re
 from dataclasses import dataclass, field
-from datetime import UTC, date, datetime
+from datetime import date
 from typing import Any
 
 from . import net
 from .net import EgressPolicy, TorUnavailableError
+from .results import entity_row, utc_now
 from .termsafe import safe_text
 
 logger = logging.getLogger(__name__)
@@ -61,11 +67,6 @@ _ISO_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}")
 clean = safe_text
 
 
-def utc_now() -> str:
-    """Current UTC time as ISO-8601 with a Z suffix, to the second."""
-    return datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
-
-
 def parse_since(since: str | None) -> date | None:
     """YYYY-MM-DD as a date; ValueError for anything else."""
     if not since:
@@ -82,10 +83,6 @@ def _row_date(value: str | None) -> date | None:
         return date.fromisoformat(value[:10])
     except ValueError:
         return None
-
-
-def _opt_str(value: Any) -> str | None:
-    return None if value is None or value == "" else str(value)
 
 
 def _short(text: str) -> str:
@@ -144,6 +141,11 @@ class SearchPlan:
         """Sources that will run without the user's personal key (withheld over Tor)."""
         return [s for s, a in self.adapters.items() if getattr(a, "credentials_withheld", False)]
 
+    @property
+    def hosts(self) -> dict[str, list[str]]:
+        """Source -> the hosts it sends the query to, for sources that declare them."""
+        return {s: h for s, h in ((s, search_hosts(a)) for s, a in self.adapters.items()) if h}
+
     def warning_lines(self) -> list[str]:
         """The pre-flight warning, shared by the CLI prompt and the agent tool."""
         if not self.adapters and self.local:
@@ -168,6 +170,8 @@ class SearchPlan:
                 "is asking, not what is asked. A global adversary watching both ends of "
                 "the connection can still correlate timing."
             )
+            for source, hosts in self.hosts.items():
+                lines.append(f"  {source} sends it to: {', '.join(hosts)}")
             if self.withheld:
                 lines.append(
                     "  Personal credentials withheld over Tor (these run without them): "
@@ -196,6 +200,7 @@ class SearchPlan:
             "query": self.query,
             "egress": self.egress,
             "would_contact": self.contacted,
+            "hosts": self.hosts,
             "credentials_withheld": self.withheld,
             "searched_locally": list(self.local),
             "skipped": dict(self.skipped),
@@ -233,6 +238,15 @@ class SearchReport:
             "results": self.rows,
             "notes": self.notes,
         }
+
+
+def search_hosts(adapter: Any) -> list[str]:
+    """The hosts *adapter* says a search goes to (its ``search_hosts()`` hook), or []."""
+    hook = getattr(adapter, "search_hosts", None)
+    hosts = hook() if callable(hook) else None
+    if not isinstance(hosts, list | tuple):
+        return []
+    return [clean(h) for h in hosts if isinstance(h, str) and h]
 
 
 def egress_policy(egress: str | None = None, config: Any = None) -> EgressPolicy:
@@ -315,30 +329,6 @@ async def ensure_route(policy: EgressPolicy) -> None:
         )
 
 
-def _row(
-    entity: Any, source: str, egress: str, retrieved_at: str, adapter: Any = None
-) -> dict[str, Any]:
-    from .cli import _compact_result  # lazy: circular import
-
-    c = _compact_result(entity)
-    row = {
-        "source": source,
-        "title": "" if c["title"] is None else str(c["title"]),
-        "url": _opt_str(c["url"]),
-        "snippet": "" if c["snippet"] is None else str(c["snippet"]),
-        "retrieved_at": retrieved_at,
-        "egress": egress,
-        "id": _opt_str(c["id"]),
-        "date": _opt_str(c["created"]),
-        "type": _opt_str(getattr(entity, "entity_type", None)),
-    }
-    score = getattr(adapter, "match_confidence", None)
-    value = score(entity) if callable(score) else None
-    if isinstance(value, int | float) and not isinstance(value, bool) and 0 <= value <= 1:
-        row["confidence"] = float(value)
-    return row
-
-
 async def run_search(
     plan: SearchPlan,
     *,
@@ -416,7 +406,14 @@ async def run_search(
             egress = "local" if source in plan.local else plan.egress
             if isinstance(label, str) and label:
                 egress = label
-            row = _row(entity, source, egress, retrieved_at, searched[source])
+            row = entity_row(
+                entity,
+                source=source,
+                query=plan.query,
+                egress=egress,
+                retrieved_at=retrieved_at,
+                adapter=searched[source],
+            )
             row_date = _row_date(row["date"])
             if since_date and row_date and row_date < since_date:
                 status.older_than_since += 1

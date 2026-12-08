@@ -1,0 +1,385 @@
+{
+ "data": [
+  {
+   "type": "agency_component",
+   "id": "e366935f-20e1-4404-ac40-ed5518a5ce5a",
+   "attributes": {
+    "status": true,
+    "title": "Federal Bureau of Investigation",
+    "abbreviation": "FBI",
+    "submission_address": {
+     "langcode": null,
+     "country_code": "US",
+     "administrative_area": "VA",
+     "locality": "Winchester",
+     "dependent_locality": null,
+     "postal_code": "22602",
+     "sorting_code": null,
+     "address_line1": "Melissa Corcoran, Section Chief, Record/Information Dissemination Section",
+     "address_line2": "200 Constitution Drive",
+     "address_line3": ""
+    },
+    "submission_fax": "540-868-4997",
+    "website": {
+     "uri": "http://www.fbi.gov/foia/",
+     "resolvable_uri": "http://www.fbi.gov/foia/",
+     "title": "",
+     "options": []
+    },
+    "request_data_complex_median_days": "101",
+    "request_data_year": "2025",
+    "request_data_simple_median_days": "2",
+    "telephone": "540-868-4500",
+    "email": [],
+    "is_centralized": false,
+    "portal_submission_format": "api",
+    "submission_web": {
+     "uri": "https://efoia.fbi.gov",
+     "resolvable_uri": "https://efoia.fbi.gov",
+     "title": "",
+     "options": []
+    }
+   },
+   "relationships": {
+    "agency": {
+     "data": {
+      "type": "agency",
+      "id": "0f2d33d4-234a-45a1-9655-8f482af498d8",
+      "meta": {
+       "drupal_internal__target_id": 1276
+      }
+     },
+     "links": {
+      "related": {
+       "href": "https://api.foia.gov/api/agency_components/e366935f-20e1-4404-ac40-ed5518a5ce5a/agency?resourceVersion=id%3A365161"
+      },
+      "self": {
+       "href": "https://api.foia.gov/api/agency_components/e366935f-20e1-4404-ac40-ed5518a5ce5a/relationships/agency?resourceVersion=id%3A365161"
+      }
+     }
+    }
+   }
+  },
+  {
+   "type": "agency_component",
+   "id": "308ccf48-e6c3-4533-aca4-b883e9fd8a9a",
+   "attributes": {
+    "status": true,
+    "title": "Central Intelligence Agency",
+    "abbreviation": "CIA",
+    "submission_address": {
+     "langcode": null,
+     "country_code": "US",
+     "administrative_area": "DC",
+     "locality": "Washington",
+     "dependent_locality": null,
+     "postal_code": "20505",
+     "sorting_code": null,
+     "address_line1": "Information and Privacy Coordinator, Central Intelligence Agency",
+     "address_line2": "",
+     "address_line3": null
+    },
+    "submission_fax": "703-613-3007",
+    "website": {
+     "uri": "https://www.cia.gov/readingroom/",
+     "resolvable_uri": "https://www.cia.gov/readingroom/",
+     "title": "",
+     "options": []
+    },
+    "telephone": "703-613-1287",
+    "request_data_complex_median_days": "173",
+    "email": [],
+    "is_centralized": true,
+    "portal_submission_format": "email",
+    "request_data_year": "2025",
+    "request_data_simple_median_days": "12",
+    "submission_web": {
+     "uri": "https://www.cia.gov/readingroom/node/256459",
+     "resolvable_uri": "https://www.cia.gov/readingroom/node/256459",
+     "title": "",
+     "options": []
+    }
+   },
+   "relationships": {
+    "agency": {
+     "data": {
+      "type": "agency",
+      "id": "2ae54e36-0fc0-4c3a-afb6-eb194982b74f",
+      "meta": {
+       "drupal_internal__target_id": 1211
+      }
+     },
+     "links": {
+      "related": {
+       "href": "https://api.foia.gov/api/agency_components/308ccf48-e6c3-4533-aca4-b883e9fd8a9a/agency?resourceVersion=id%3A270876"
+      },
+      "self": {
+       "href": "https://api.foia.gov/api/agency_components/308ccf48-e6c3-4533-aca4-b883e9fd8a9a/relationships/agency?resourceVersion=id%3A270876"
+      }
+     }
+    }
+   }
+  },
+  {
+   "type": "agency_component",
+   "id": "90745825-3b08-4b5d-a626-ffa1a4cd790d",
+   "attributes": {
+    "status": true,
+    "title": "Office of Inspector General",
+    "abbreviation": "OIG",
+    "request_data_complex_median_days": "N/A",
+    "request_data_year": "2025",
+    "request_data_simple_median_days": "4.5",
+    "submission_address": {
+     "langcode": null,
+     "country_code": "US",
+     "administrative_area": "DC",
+     "locality": "Washington",
+     "dependent_locality": null,
+     "postal_code": "20006",
+     "sorting_code": null,
+     "address_line1": "1825 Eye Street NW, Suite 800",
+     "address_line2": "",
+     "address_line3": null
+    },
+    "submission_fax": "202-337-6616",
+    "website": {
+     "uri": "https://lsc.gov/foia-freedom-information-act",
+     "resolvable_uri": "https://lsc.gov/foia-freedom-information-act",
+     "title": "https://www.oig.lsc.gov/",
+     "options": []
+    },
+    "telephone": null,
+    "email": [],
+    "is_centralized": false,
+    "portal_submission_format": "email",
+    "submission_web": null
+   },
+   "relationships": {
+    "agency": {
+     "data": {
+      "type": "agency",
+      "id": "24432787-e0c9-469c-a003-321553ca61f8",
+      "meta": {
+       "drupal_internal__target_id": 1436
+      }
+     },
+     "links": {
+      "related": {
+       "href": "https://api.foia.gov/api/agency_components/90745825-3b08-4b5d-a626-ffa1a4cd790d/agency?resourceVersion=id%3A255811"
+      },
+      "self": {
+       "href": "https://api.foia.gov/api/agency_components/90745825-3b08-4b5d-a626-ffa1a4cd790d/relationships/agency?resourceVersion=id%3A255811"
+      }
+     }
+    }
+   }
+  },
+  {
+   "type": "agency_component",
+   "id": "fc6803c3-ea9c-4a01-860d-e321d9383e2e",
+   "attributes": {
+    "status": true,
+    "title": "Office of Inspector General",
+    "abbreviation": "OIG",
+    "request_data_complex_median_days": "178",
+    "request_data_year": "2025",
+    "request_data_simple_median_days": "5",
+    "submission_address": {
+     "langcode": null,
+     "country_code": "US",
+     "administrative_area": "VA",
+     "locality": "Alexandria",
+     "dependent_locality": null,
+     "postal_code": "22314",
+     "sorting_code": null,
+     "address_line1": "2415 Eisenhower Avenue",
+     "address_line2": "W16100",
+     "address_line3": null
+    },
+    "submission_fax": null,
+    "website": {
+     "uri": "https://www.nsf.gov/oig/foia.jsp",
+     "resolvable_uri": "https://www.nsf.gov/oig/foia.jsp",
+     "title": "",
+     "options": []
+    },
+    "telephone": "(703) 292-7100",
+    "email": [
+     "foiaoig@nsf.gov"
+    ],
+    "is_centralized": false,
+    "portal_submission_format": "email",
+    "submission_web": null
+   },
+   "relationships": {
+    "agency": {
+     "data": {
+      "type": "agency",
+      "id": "7ca993f9-5bf5-4441-9214-02a7bdc1d17c",
+      "meta": {
+       "drupal_internal__target_id": 1516
+      }
+     },
+     "links": {
+      "related": {
+       "href": "https://api.foia.gov/api/agency_components/fc6803c3-ea9c-4a01-860d-e321d9383e2e/agency?resourceVersion=id%3A191216"
+      },
+      "self": {
+       "href": "https://api.foia.gov/api/agency_components/fc6803c3-ea9c-4a01-860d-e321d9383e2e/relationships/agency?resourceVersion=id%3A191216"
+      }
+     }
+    }
+   }
+  },
+  {
+   "type": "agency_component",
+   "id": "f629547b-3bef-4658-961a-21ad6168218a",
+   "attributes": {
+    "status": true,
+    "title": "Headquarters",
+    "abbreviation": "HQ",
+    "request_data_complex_median_days": "91",
+    "request_data_year": "2025",
+    "request_data_simple_median_days": "18",
+    "submission_address": {
+     "langcode": null,
+     "country_code": "US",
+     "administrative_area": "DC",
+     "locality": "Washington",
+     "dependent_locality": null,
+     "postal_code": "20460",
+     "sorting_code": null,
+     "address_line1": " National FOIA Office, Office of General Counsel, US Environmental Protection Agency",
+     "address_line2": "1200 Pennsylvania Avenue, NW, Mail Code 2310A",
+     "address_line3": ""
+    },
+    "submission_fax": null,
+    "website": {
+     "uri": "https://www.epa.gov/foia",
+     "resolvable_uri": "https://www.epa.gov/foia",
+     "title": "EPA's FOIA Website",
+     "options": []
+    },
+    "telephone": "202-566-1667",
+    "email": [],
+    "is_centralized": true,
+    "portal_submission_format": "api",
+    "submission_web": {
+     "uri": "https://foiapublicaccessportal.epa.gov/",
+     "resolvable_uri": "https://foiapublicaccessportal.epa.gov/",
+     "title": "EPA FOIA Public Access Link",
+     "options": []
+    }
+   },
+   "relationships": {
+    "agency": {
+     "data": {
+      "type": "agency",
+      "id": "c2f1eb45-d4c4-451d-83ca-ab704dee3a04",
+      "meta": {
+       "drupal_internal__target_id": 1306
+      }
+     },
+     "links": {
+      "related": {
+       "href": "https://api.foia.gov/api/agency_components/f629547b-3bef-4658-961a-21ad6168218a/agency?resourceVersion=id%3A364721"
+      },
+      "self": {
+       "href": "https://api.foia.gov/api/agency_components/f629547b-3bef-4658-961a-21ad6168218a/relationships/agency?resourceVersion=id%3A364721"
+      }
+     }
+    }
+   }
+  },
+  {
+   "type": "agency_component",
+   "id": "fbf6e2b2-8275-4ba8-b98f-ecd88c8da8c0",
+   "attributes": {
+    "title": "FOIA/Privacy Act Appeals Office",
+    "abbreviation": "FOIA/PA Appeals",
+    "request_data_complex_median_days": null,
+    "request_data_year": null,
+    "request_data_simple_median_days": null,
+    "status": false,
+    "telephone": null,
+    "email": [],
+    "is_centralized": false,
+    "portal_submission_format": "email",
+    "submission_address": null,
+    "submission_fax": null,
+    "submission_web": null,
+    "website": null
+   },
+   "relationships": {
+    "agency": {
+     "data": {
+      "type": "agency",
+      "id": "b303a456-09df-4063-958b-5a713e3b89e2",
+      "meta": {
+       "drupal_internal__target_id": 1271
+      }
+     },
+     "links": {
+      "related": {
+       "href": "https://api.foia.gov/api/agency_components/fbf6e2b2-8275-4ba8-b98f-ecd88c8da8c0/agency?resourceVersion=id%3A24131"
+      },
+      "self": {
+       "href": "https://api.foia.gov/api/agency_components/fbf6e2b2-8275-4ba8-b98f-ecd88c8da8c0/relationships/agency?resourceVersion=id%3A24131"
+      }
+     }
+    }
+   }
+  }
+ ],
+ "included": [
+  {
+   "type": "agency",
+   "id": "b303a456-09df-4063-958b-5a713e3b89e2",
+   "attributes": {
+    "name": "Department of the Interior",
+    "abbreviation": "DOI"
+   }
+  },
+  {
+   "type": "agency",
+   "id": "24432787-e0c9-469c-a003-321553ca61f8",
+   "attributes": {
+    "name": "Legal Services Corporation",
+    "abbreviation": "LSC"
+   }
+  },
+  {
+   "type": "agency",
+   "id": "7ca993f9-5bf5-4441-9214-02a7bdc1d17c",
+   "attributes": {
+    "name": "National Science Foundation",
+    "abbreviation": "NSF"
+   }
+  },
+  {
+   "type": "agency",
+   "id": "c2f1eb45-d4c4-451d-83ca-ab704dee3a04",
+   "attributes": {
+    "name": "Environmental Protection Agency",
+    "abbreviation": "EPA"
+   }
+  },
+  {
+   "type": "agency",
+   "id": "2ae54e36-0fc0-4c3a-afb6-eb194982b74f",
+   "attributes": {
+    "name": "Central Intelligence Agency",
+    "abbreviation": "CIA"
+   }
+  },
+  {
+   "type": "agency",
+   "id": "0f2d33d4-234a-45a1-9655-8f482af498d8",
+   "attributes": {
+    "name": "Department of Justice",
+    "abbreviation": "DOJ"
+   }
+  }
+ ]
+}

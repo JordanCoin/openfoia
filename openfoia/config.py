@@ -273,6 +273,12 @@ class NetworkConfig:
     max_attempts: int = 3
 
 
+#: The ckan source's portals when config sets none: a small, international set whose
+#: CKAN API answered without a key on 2026-12-08. data.gov.uk's API is at
+#: ckan.publishing.service.gov.uk (records/ckan.py, KNOWN_PORTALS).
+DEFAULT_CKAN_PORTALS = ("data.humdata.org", "open.africa", "data.gov.uk")
+
+
 @dataclass
 class RecordsConfig:
     """Public records adapters (openfoia/records)."""
@@ -287,6 +293,16 @@ class RecordsConfig:
     # outgoing requests through Tor. Needed before a local instance is used in
     # Tor mode; OpenFOIA cannot check it. Env OPENFOIA_SEARXNG_USES_TOR.
     searxng_uses_tor: bool = False
+    # Portals the ckan source sends a search to: "host" or "host/path", at most 10.
+    # [] turns the source off. Env OPENFOIA_CKAN_PORTALS (comma-separated).
+    ckan_portals: Any = field(default_factory=lambda: list(DEFAULT_CKAN_PORTALS))
+    # Socrata portal domains a socrata search is limited to; [] = every portal in the
+    # catalog. Either way the query goes to the catalog host, not to the portals.
+    # Env OPENFOIA_SOCRATA_DOMAINS (comma-separated).
+    socrata_domains: Any = field(default_factory=list)
+    # Which Socrata catalog: "us" (api.us.socrata.com) or "eu" (api.eu.socrata.com).
+    # Env OPENFOIA_SOCRATA_REGION.
+    socrata_region: str = "us"
 
 
 @dataclass
@@ -458,6 +474,12 @@ def _merge_config(config: OpenFOIAConfig, data: dict[str, Any]) -> OpenFOIAConfi
         url = rec.get("searxng_url")
         config.records.searxng_url = (url.strip() or None) if isinstance(url, str) else None
         config.records.searxng_uses_tor = rec.get("searxng_uses_tor") is True
+        if "ckan_portals" in rec:
+            config.records.ckan_portals = rec["ckan_portals"]
+        if "socrata_domains" in rec:
+            config.records.socrata_domains = rec["socrata_domains"]
+        if "socrata_region" in rec:
+            config.records.socrata_region = rec["socrata_region"]
 
     return config
 
@@ -560,6 +582,12 @@ def _apply_env_overrides(config: OpenFOIAConfig, prefix: str) -> OpenFOIAConfig:
         config.records.searxng_url = v.strip() or None
     if v := os.environ.get(f"{prefix}SEARXNG_USES_TOR"):
         config.records.searxng_uses_tor = v.strip().lower() in ("1", "true", "yes", "on")
+    if v := os.environ.get(f"{prefix}CKAN_PORTALS"):
+        config.records.ckan_portals = [p.strip() for p in v.split(",") if p.strip()]
+    if v := os.environ.get(f"{prefix}SOCRATA_DOMAINS"):
+        config.records.socrata_domains = [d.strip() for d in v.split(",") if d.strip()]
+    if v := os.environ.get(f"{prefix}SOCRATA_REGION"):
+        config.records.socrata_region = v.strip().lower()
 
     return config
 

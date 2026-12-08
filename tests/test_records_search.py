@@ -107,14 +107,21 @@ def test_documentcloud_limit_above_25_pages_through_results(monkeypatch):
     assert calls == [(1, 100), (2, 100), (3, 100)]
     rows = [json.loads(line) for line in result.stdout.splitlines()]
     assert len(rows) == 230
+    retrieved_at = rows[0].pop("retrieved_at")
+    assert retrieved_at.endswith("Z")
     assert rows[0] == {
+        "schema_version": 1,
+        "source": "documentcloud",
         "id": "0",
         "title": "Doc 0",
-        "source": "documentcloud",
-        "pages": 3,
-        "created": "2020-01-01",
         "url": "https://www.documentcloud.org/documents/0/",
         "snippet": "x" * 200,
+        "date": "2020-01-01",
+        "type": "DOCUMENT",
+        "query": "PAS",
+        "egress": "direct",
+        "credentials": None,
+        "confidence": None,
     }
 
 

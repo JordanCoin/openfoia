@@ -372,6 +372,9 @@ class RecordAdapter(ABC):
 
     source_name: str = ""
     credentials_withheld: bool = False
+    #: True once _personal_credential handed back the user's own key or token to send.
+    #: Search results report it as ``credentials: personal`` (openfoia.results).
+    personal_credential_used: bool = False
 
     def __init__(self, *, egress: EgressPolicy | None = None) -> None:
         self._egress = egress if egress is not None else EgressPolicy()
@@ -381,6 +384,8 @@ class RecordAdapter(ABC):
         if value and self._egress.is_tor:
             self.credentials_withheld = True
             return None
+        if value:
+            self.personal_credential_used = True
         return value
 
     def unavailable_reason(self) -> str | None:

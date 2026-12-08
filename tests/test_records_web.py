@@ -819,3 +819,13 @@ def test_search_never_fetches_result_urls(monkeypatch):
     runner.invoke(app, ["search", "acme", "-s", "web", "--yes"])
     assert [r.url.host for r in wire.requests] == ["searx.example.org"]
     assert page_wire.requests == []
+
+
+def test_records_search_json_rows_say_loopback_for_a_local_instance(monkeypatch):
+    """The CLI's own rows (not just openfoia search) carry the honest egress."""
+    monkeypatch.setenv(sx.URL_ENV, LOCAL)
+    serve(monkeypatch, ok())
+    r = runner.invoke(app, ["records", "search", "acme", "-s", "web", "--json"])
+    assert r.exit_code == 0, r.output
+    rows = [json.loads(line) for line in r.stdout.splitlines() if line.startswith("{")]
+    assert rows and {row["egress"] for row in rows} == {"loopback"}

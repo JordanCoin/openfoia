@@ -27,6 +27,7 @@ import pytest
 from openfoia.net import EgressMode, EgressPolicy, egress_client
 from openfoia.records.aleph import AlephAdapter
 from openfoia.records.cia import CIAReadingRoomAdapter
+from openfoia.records.ckan import CKANAdapter
 from openfoia.records.companies_house import CompaniesHouseAdapter
 from openfoia.records.courtlistener import CourtListenerAdapter
 from openfoia.records.documentcloud import DocumentCloudAdapter
@@ -39,6 +40,7 @@ from openfoia.records.opencorporates import OpenCorporatesAdapter
 from openfoia.records.propublica_nonprofit import ProPublicaNonprofitAdapter
 from openfoia.records.regulations import RegulationsGovAdapter
 from openfoia.records.sec_edgar import SECEdgarAdapter
+from openfoia.records.socrata import SocrataAdapter
 from openfoia.records.usaspending import USASpendingAdapter
 
 RECORDS_DIR = Path(__file__).resolve().parent.parent / "openfoia" / "records"
@@ -133,6 +135,8 @@ def test_no_bare_httpx_asyncclient_in_records_adapters():
         CourtListenerAdapter,
         AlephAdapter,
         CompaniesHouseAdapter,
+        CKANAdapter,
+        SocrataAdapter,
     ],
 )
 def test_adapter_accepts_egress_policy_kwarg(adapter_cls):
@@ -159,6 +163,8 @@ def test_adapter_accepts_egress_policy_kwarg(adapter_cls):
         CourtListenerAdapter,
         AlephAdapter,
         CompaniesHouseAdapter,
+        CKANAdapter,
+        SocrataAdapter,
     ],
 )
 def test_adapter_defaults_to_direct_policy_when_unspecified(adapter_cls):

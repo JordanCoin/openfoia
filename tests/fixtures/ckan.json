@@ -1,0 +1,280 @@
+{
+ "_source": "Live responses captured 2026-12-08, trimmed (fewer rows, resources, keys).",
+ "search_uk": {
+  "help": "https://ckan.publishing.service.gov.uk/api/3/action/help_show?name=package_search",
+  "success": true,
+  "result": {
+   "count": 533,
+   "sort": "score desc, metadata_modified desc",
+   "results": [
+    {
+     "id": "55854c7a-a1d3-4be7-a66f-8a1343b6aa72",
+     "name": "procurement",
+     "title": "Procurement",
+     "notes": "<dp-prose>\n  <p>Invitations to tender and quote, and contracts awarded by Wakefield Council.</p>\n  <p>Latest data sets will be published within one month of the quarter end.</p>\n  <p>From Quarter 2 of 2014/15 to Quarter 1 of 2016/17 the data have been published in separate documents. From Quarter 2 of 2016/17, all data is published in one document. This is due to software replacement.</p>\n  <p>Pub",
+     "license_id": null,
+     "license_title": null,
+     "metadata_created": "2026-09-25T12:07:09.495961",
+     "metadata_modified": "2026-09-25T12:07:09.495965",
+     "url": "https://datamillnorth.org/dataset/procurement-e61n0",
+     "type": "dataset",
+     "state": "active",
+     "private": false,
+     "num_resources": 100,
+     "organization": {
+      "id": "82a7ad5f-0354-489b-882a-560f969ad08c",
+      "name": "data-mill-north",
+      "title": "Data Mill North"
+     },
+     "tags": [],
+     "resources": [
+      {
+       "id": "cd68d645-1dde-47e9-889f-8311a6536cbd",
+       "name": "PUBLISHED_Q4_2024_2025_AND Q1_2025_2026_Contracts Register & Invitations To Tender.pdf",
+       "format": "PDF",
+       "size": 158844,
+       "url": "https://datamillnorth.org/download/e61n0/nrr/PUBLISHED_Q4_2024_2025_AND%20Q1_2025_2026_Contracts%20Register%20%26%20Invitations%20To%20Tender.pdf",
+       "mimetype": null,
+       "created": "2026-09-25T12:07:09.502047",
+       "last_modified": null,
+       "description": null
+      },
+      {
+       "id": "ab1a2104-76db-422a-bfe9-c9dd991bdd99",
+       "name": "PUBLISHED_Q4_2024_2025_AND Q1_2025_2026_Contracts Register & Invitations To Tender.xlsx",
+       "format": "XLSX",
+       "size": 29882,
+       "url": "https://datamillnorth.org/download/e61n0/shh/PUBLISHED_Q4_2024_2025_AND%20Q1_2025_2026_Contracts%20Register%20%26%20Invitations%20To%20Tender.xlsx",
+       "mimetype": null,
+       "created": "2026-09-25T12:07:09.502049",
+       "last_modified": null,
+       "description": null
+      }
+     ]
+    },
+    {
+     "id": "b3f7feda-c6a6-4733-a0b6-0b8ff731377e",
+     "name": "pipeline",
+     "title": "Procurement Pipeline",
+     "notes": "This dataset contains the current procurement pipeline for Lincolnshire County Council. It details all planned procurement activities for the next 18 months from the date of publication.",
+     "license_id": "uk-ogl",
+     "license_title": "UK Open Government Licence (OGL)",
+     "license_url": "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/",
+     "metadata_created": "2024-08-12T13:02:19.669504",
+     "metadata_modified": "2026-07-08T13:31:10.215474",
+     "url": "",
+     "type": "dataset",
+     "state": "active",
+     "private": false,
+     "num_resources": 0,
+     "organization": {
+      "id": "bd84ff88-84c1-4f95-8f45-7938dd3df601",
+      "name": "lincolnshire-county-council",
+      "title": "Lincolnshire County Council"
+     },
+     "tags": [
+      {
+       "name": "contracts"
+      },
+      {
+       "name": "finance"
+      },
+      {
+       "name": "procurement"
+      }
+     ],
+     "resources": []
+    }
+   ]
+  }
+ },
+ "search_canada": {
+  "help": "https://open.canada.ca/data/api/3/action/help_show?name=package_search",
+  "success": true,
+  "result": {
+   "count": 424,
+   "sort": "score desc, metadata_modified desc",
+   "results": [
+    {
+     "id": "b50ee7ee-2bda-4b66-a1ef-7c4d1332da1f",
+     "name": "b50ee7ee-2bda-4b66-a1ef-7c4d1332da1f",
+     "title": "2026-2027 Planned Procurement – Mandatory Minimum 5% Indigenous Procurement Target",
+     "title_translated": {
+      "en": "2026-2027 Planned Procurement – Mandatory Minimum 5% Indigenous Procurement Target",
+      "fr": "2026-2027 Approvisionnements planifiés – Cible minimale obligatoire de 5 % d’approvisionnement auprès d’entreprises autochtones"
+     },
+     "notes": "The Government of Canada is committed to renewing and strengthening its economic relationship with Indigenous entrepreneurs and communities by providing increased economic opportunities to First Nations, Inuit and Métis businesses through the federal procurement process. Through collaboration between Public Services and Procurement Canada (PSPC), Indigenous Services Canada (ISC) and the Treasury B",
+     "notes_translated": {
+      "en": "The Government of Canada is committed to renewing and strengthening its economic relationship with Indigenous entrepreneurs and communities by providing increased economic opportunities to First Nations, Inuit and Métis businesses through the federal procurement process. Through collaboration between Public Services and Procurement Canada (PSPC), Indigenous Services Canada (ISC) and the Treasury Board of Canada Secretariat (TBS), in 2021, the Government of Canada implemented a mandatory requirement for federal departments and agencies to ensure a minimum of 5 % of the total value of contracts are awarded to Indigenous businesses. The mandatory minimum target seeks to leverage government spending to help grow Indigenous businesses, which may improve the socio-economic conditions of Indigenous communities. \r\n\r\nTo account for the Government of Canada's achievements against the mandatory minimum target, federal organizations submit two reports to ISC each year:\r\n\r\n1. Performance against the 5% target and;\r\n2. Procurement plans for meeting the mandatory minimum target.\r\n\r\nThe 5% Indigenous procurement planning dataset published here provides information on the planned procurement activities of federal departments and agencies for fiscal year 2026-27. It includes three CSV files:\r\n\r\n1. Dataset 1 - 2026-27 Planning Report Summary: This file contains an aggregated summary of the planned total value of contracts with Indigenous businesses, the total planned value of all non-Indigenous contracts, the value of any deputy head-approved exceptions, and the planned overall percentage of the value of contracts awarded to Indigenous businesses for each federal departments and agency that submitted a report to ISC. It also contains the disclosed contact information for each department and agency, if available\r\n2. Dataset 2 - 2026-27 Planned Indigenous Procurement: This file contains the planned procurement amounts of the departments and agencies including: the type of commodities planned to be purchased, the amount that may be allocated toward a certain commodity area, and where the goods or services may be delivered.\r\n3. Dataset 3 - 2026-27 Gaps in Indigenous Procurement: This file contains information on identified capacity gaps by economic object code highlighting areas where departments and agencies anticipate challenges or limitations in procuring goods and services from Indigenous businesses.\r\n\r\nPlease note: Dataset 1 and Dataset 2 cannot be compared directly. The planned procurement data reported in Dataset 1 includes planned spending across all commodity areas, while Dataset 2 includes only the top spending areas as identified by organizations and does not include a complete breakdown of the aggregate values reported in Dataset 1. These figures are estimations based on departmental planning exercises and may change.\r\n\r\nThese datasets represent a snapshot in time, based on reports submitted by federal departments and agencies (organizations) at the point of publication. Organizations are responsible for the accuracy and completeness of their data. While updates may occur, these datasets are not revised retroactively. Where the most up-to-date information is required, users are encouraged to contact the relevant organization directly.\r\n\r\nFor more information on the mandatory minimum 5% target, visit https://www.sac-isc.gc.ca/eng/1691786841904/1691786863431",
+      "fr": "Le gouvernement du Canada s’est engagé à renouveler et à renforcer sa relation économique avec les entrepreneurs et les communautés autochtones en offrant davantage d’occasions économiques aux entreprises des Premières Nations, des Inuits et des Métis par le biais du processus d’approvisionnement fédéral. Grâce à la collaboration entre Services publics et Approvisionnement Canada (SPAC), Services aux Autochtones Canada (SAC) et le Secrétariat du Conseil du Trésor du Canada (SCT), le gouvernement du Canada a mis en oeuvre, en 2021, une exigence obligatoire pour les ministères et organismes fédéraux visant à s’assurer qu’un minimum de 5 % de la valeur totale des contrats soit attribué à des entreprises autochtones. Cet objectif obligatoire vise à tirer parti des dépenses gouvernementales pour favoriser la croissance des entreprises autochtones, ce qui pourrait améliorer les conditions socioéconomiques des communautés autochtones.\r\n\r\nPour rendre compte des progrès réalisés par le gouvernement du Canada par rapport à la cible minimale obligatoire, les organisations fédérales sont tenues de présenter deux rapports à SAC chaque année :\r\n\r\n1. Les résultats annuels par rapport à la cible de 5 %; et\r\n2. Les plans d’approvisionnement annuels visant à atteindre la cible minimale obligatoire de 5 % au cours des deux prochains exercices.\r\n\r\nLe jeu de données sur la planification de l’approvisionnement autochtone de 5 % publié ici fournit des renseignements sur les activités d’approvisionnement planifiées de 95 ministères et organismes fédéraux (à l’exclusion du SCRS) pour l’exercice financier 2026-2027. Il comprend trois fichiers CSV :\r\n\r\n1. Jeu de données 1 – Sommaire du rapport de planification 2026-2027 : Ce fichier contient un sommaire agrégé de la valeur totale planifiée des contrats avec des entreprises autochtones, la valeur totale planifiée de tous les contrats non autochtones, la valeur des exceptions approuvées par les administrateurs généraux, ainsi que le pourcentage global planifié de la valeur des contrats attribués à des entreprises autochtones pour chaque ministère et organisme fédéral. Il contient également les coordonnées divulguées pour chaque ministère/organisme.\r\n2. Jeu de données 2 – Approvisionnements planifiés 2026-2027 : Ce fichier contient les montants d’approvisionnement planifiés des ministères et organismes, incluant : le type de biens ou services planifiés, le montant pouvant être alloué à un domaine de produits spécifique, et les lieux de livraison des biens ou services.\r\n3. Jeu de données 3 – Lacunes dans l’approvisionnement autochtone 2026-2027 : Ce fichier contient des renseignements sur les lacunes de capacité identifiées selon les codes d’objets économiques mettant en évidence les domaines où les ministères anticipent des défis ou des limitations dans l’approvisionnement auprès d’entreprises autochtones.\r\n\r\nÀ noter : Les jeux de données 1 et 2 ne peuvent pas être comparés directement. Les données d’approvisionnement planifiées dans le jeu de données 1 incluent les dépenses planifiées dans tous les domaines de produits, tandis que le jeu de données 2 inclut uniquement les principaux domaines de dépenses identifiés par les organismes et ne présente pas une ventilation complète des valeurs agrégées du jeu de données 1. Cela s’explique par le fait que les ministères devaient identifier uniquement leurs principales catégories de produits planifiées. Ces chiffres sont des estimations basées sur les exercices de planification des ministères et peuvent être modifiés.\r\n\r\nCes jeux de données représentent un portrait à un moment précis, fondé sur les rapports soumis par les ministères fédéraux et les agences fédérales (organisations) au moment de la publication. Les organisations sont responsables de l’exactitude et de l’exhaustivité de leurs données. Bien que des mises à jour puissent être apportées, ces ensembles de données ne font pas l’objet de révisions rétroactives. Lorsque des renseignements à jour sont requis, les utilisateurs sont invités à communiquer directement avec l’organisation concernée.\r\n\r\nPour en savoir plus sur la cible minimale obligatoire de 5 %, visitez : https://www.sac-isc.gc.ca/fra/1691786841904/1691786863431"
+     },
+     "license_id": "ca-ogl-lgo",
+     "license_title": "Open Government Licence - Canada",
+     "license_url": "https://open.canada.ca/en/open-government-licence-canada",
+     "metadata_created": "2026-11-17T20:43:42.964683",
+     "metadata_modified": "2026-11-20T13:01:12.849464",
+     "url": null,
+     "type": "dataset",
+     "state": "active",
+     "private": false,
+     "num_resources": 8,
+     "author": null,
+     "maintainer": null,
+     "organization": {
+      "id": "cf163898-48e7-456f-9cb1-c992208bde3b",
+      "name": "isc-sac",
+      "title": "Indigenous Services Canada | Services aux Autochtones Canada"
+     },
+     "tags": [],
+     "resources": [
+      {
+       "id": "90d8f991-6e8c-4dbc-8714-56ad359eea7a",
+       "name": "Mandatory Minimum 5% Indigenous Procurement Target",
+       "format": "HTML",
+       "size": null,
+       "url": "https://www.sac-isc.gc.ca/eng/1691786841904/1691786863431",
+       "mimetype": null,
+       "created": "2026-11-18T13:03:31.566271",
+       "last_modified": null,
+       "description": "This resource is an Indigenous Services Canada webpage that provides information on the Government of Canada’s mandatory minimum target of awarding 5% of federal contracts to Indigenous businesses. It includes information on the strategy’s objectives, implementation, eligibility criteria, and the federal departments and agencies involved."
+      },
+      {
+       "id": "043c762f-2c74-46a5-8a44-66734fe7adf7",
+       "name": "Mandatory Minimum 5% Indigenous Procurement Target",
+       "format": "HTML",
+       "size": null,
+       "url": "https://www.sac-isc.gc.ca/fra/1691786841904/1691786863431",
+       "mimetype": null,
+       "created": "2026-11-18T13:03:31.566280",
+       "last_modified": null,
+       "description": "This resource is an Indigenous Services Canada webpage that provides information on the Government of Canada’s mandatory minimum target of awarding 5% of federal contracts to Indigenous businesses. It includes information on the strategy’s objectives, implementation, eligibility criteria, and the federal departments and agencies involved."
+      }
+     ]
+    },
+    {
+     "id": "88bd5306-e0a1-46dd-8e02-909931ade592",
+     "name": "88bd5306-e0a1-46dd-8e02-909931ade592",
+     "title": "2025-2026 and 2026-2027 Planned Procurement – Mandatory Minimum 5% Indigenous Procurement Target",
+     "title_translated": {
+      "en": "2025-2026 and 2026-2027 Planned Procurement – Mandatory Minimum 5% Indigenous Procurement Target",
+      "fr": "2025-2026 et 2026-2027 Approvisionnements planifiés – Cible minimale obligatoire de 5 % d’approvisionnement auprès d’entreprises autochtones"
+     },
+     "notes": "The Government of Canada is committed to renewing and strengthening its economic relationship with Indigenous entrepreneurs and communities by providing increased economic opportunities to First Nations, Inuit and Métis businesses through the federal procurement process. Through collaboration between Public Services and Procurement Canada (PSPC), Indigenous Services Canada (ISC) and the Treasury B",
+     "notes_translated": {
+      "en": "The Government of Canada is committed to renewing and strengthening its economic relationship with Indigenous entrepreneurs and communities by providing increased economic opportunities to First Nations, Inuit and Métis businesses through the federal procurement process. Through collaboration between Public Services and Procurement Canada (PSPC), Indigenous Services Canada (ISC) and the Treasury Board of Canada Secretariat (TBS), in 2021, the Government of Canada implemented a mandatory requirement for federal departments and agencies to ensure a minimum of 5 % of the total value of contracts are awarded to Indigenous businesses. The mandatory minimum target seeks to leverage government spending to help grow Indigenous businesses, which may improve the socio-economic conditions of Indigenous communities. \r\n\r\nImplementation of the mandatory minimum target was phased in over 3 years, beginning in fiscal year 2022-23. By the end of fiscal year 2024-25, all organizations have been phased in and expected to meet or exceed the 5% target. \r\n\r\nTo report on the Government of Canada’s progress against the mandatory minimum target, federal organizations are required to submit two reports to ISC each year:\r\n\r\n1. annual performance against the 5% target; and\r\n2. annual procurement plans for meeting the mandatory minimum target of 5% in the next two fiscal years.\r\n\r\nThe 5% Indigenous procurement planning dataset published here provides information on the planned procurement activities of 95 federal departments and agencies (excluding CSIS) for fiscal years 2025-26 and 2026-27. It includes three CSV files: \r\n\r\n1.\tDataset 1 - 2025-26 and 2026-27 Planning Report Summary: This file contains an aggregated summary of the planned total value of contracts with Indigenous businesses, the total planned value of all non-Indigenous contracts, the value of any deputy head-approved exceptions, and the planned overall percentage of the value of contract awarded to Indigenous businesses for each federal departments and agency. It also contains the disclosed contact information for each department and agency.\r\n2.\tDataset 2 - 2025-26 and 2026-27 Planned Procurement: This file contains the planned procurement amounts of the departments and agencies including: the type of commodities planned to be purchased, the amount that may be allocated toward a certain commodity area, and where the goods or services may be delivered.  \r\n3.\tDataset 3 - 2025-26 Gaps in Indigenous Procurement: This file contains information on identified capacity gaps by economic object code (more information on economic object codes: https://www.tpsgc-pwgsc.gc.ca/recgen/pceaf-gwcoa/2425/7-eng.html), highlighting areas where departments and agencies anticipate challenges or limitations in procuring goods and services from Indigenous businesses.\r\n\r\nPlease note: Dataset 1 (2025-26 and 2026-27 Planning Report Summary) and Dataset 2 (2025-26 and 2026-27 Planned Indigenous Procurement) cannot be compared directly. The planned procurement data reported in Dataset 1 includes planned spending across all commodity areas, while Dataset 2 includes only the top spending areas as identified by organizations and does not include a complete breakdown of the aggregate values reported in Dataset 1. This is because departments and agencies were asked to identify only their top planned commodities. These figures are estimations based on departmental planning exercises and may change.\r\n\r\nThese datasets represent a snapshot in time, based on reports submitted by federal departments and agencies (organizations) at the point of publication. Organizations are responsible for the accuracy and completeness of their data. While updates may occur, these datasets are not revised retroactively. Where the most up-to-date information is required, users are encouraged to contact the relevant organization directly.\r\n\r\nFor more information on the mandatory minimum 5% target, visit https://www.sac-isc.gc.ca/eng/1691786841904/1691786863431",
+      "fr": "Le gouvernement du Canada s’est engagé à renouveler et à renforcer sa relation économique avec les entrepreneurs et les communautés autochtones en offrant davantage d’occasions économiques aux entreprises des Premières Nations, des Inuits et des Métis par le biais du processus d’approvisionnement fédéral. Grâce à la collaboration entre Services publics et Approvisionnement Canada (SPAC), Services aux Autochtones Canada (SAC) et le Secrétariat du Conseil du Trésor du Canada (SCT), le gouvernement du Canada a mis en œuvre, en 2021, une exigence obligatoire pour les ministères et organismes fédéraux visant à s’assurer qu’un minimum de 5 % de la valeur totale des contrats soit attribué à des entreprises autochtones. Cet objectif obligatoire vise à tirer parti des dépenses gouvernementales pour favoriser la croissance des entreprises autochtones, ce qui pourrait améliorer les conditions socioéconomiques des communautés autochtones. \r\n\r\nLa mise en œuvre de cette cible minimale obligatoire s’est faite progressivement sur une période de trois ans, débutant au cours de l’exercice financier 2022-2023. À la fin de l’exercice 2024-2025, tous les organismes auront été intégrés et devront atteindre ou dépasser la cible de 5 %. \r\n\r\nPour rendre compte des progrès réalisés par le gouvernement du Canada par rapport à la cible minimale obligatoire, les organisations fédérales sont tenues de présenter deux rapports à SAC chaque année :\r\n\r\n1. les résultats annuels par rapport à la cible de 5 %; et\r\n2. les plans d’approvisionnement annuels visant à atteindre la cible minimale obligatoire de 5 % au cours des deux prochains exercices.\r\n\r\nLe jeu de données sur la planification de l’approvisionnement autochtone de 5 % publié ici fournit des renseignements sur les activités d’approvisionnement planifiées de 95 ministères et organismes fédéraux (à l’exclusion du SCRS) pour les exercices financiers 2025-2026 et 2026-2027. Il comprend trois fichiers CSV : \r\n\r\n1.\tJeu de données 1 – Sommaire du rapport de planification 2025-2026 et 2026-2027 : Ce fichier contient un sommaire agrégé de la valeur totale planifiée des contrats avec des entreprises autochtones, la valeur totale planifiée de tous les contrats non autochtones, la valeur des exceptions approuvées par les administrateurs généraux, ainsi que le pourcentage global planifié de la valeur des contrats attribués à des entreprises autochtones pour chaque ministère et organisme fédéral. Il contient également les coordonnées divulguées pour chaque ministère/organisme. \r\n1.\tJeu de données 2 – Approvisionnements planifiés 2025-2026 et 2026-2027 : Ce fichier contient les montants d’approvisionnement planifiés des ministères et organismes, incluant : le type de biens ou services planifiés, le montant pouvant être alloué à un domaine de produits spécifique, et les lieux de livraison des biens ou services.\r\n2.\tJeu de données 3 – Lacunes dans l’approvisionnement autochtone 2025-2026 : Ce fichier contient des renseignements sur les lacunes de capacité identifiées selon les codes d’objets économiques (plus d’information sur les codes d’objets économiques : https://www.tpsgc-pwgsc.gc.ca/recgen/pceaf-gwcoa/2425/7-fra.html), mettant en évidence les domaines où les ministères anticipent des défis ou des limitations dans l’approvisionnement auprès d’entreprises autochtones.\r\n\r\nÀ noter : Les jeux de données 1 et 2 ne peuvent pas être comparés directement. Les données d’approvisionnement planifiées dans le jeu de données 1 incluent les dépenses planifiées dans tous les domaines de produits, tandis que le jeu de données 2 inclut uniquement les principaux domaines de dépenses identifiés par les organismes et ne présente pas une ventilation complète des valeurs agrégées du jeu de données 1. Cela s’explique par le fait que les ministères devaient identifier uniquement leurs principales catégories de produits planifiées. Ces chiffres sont des estimations basées sur les exercices de planification des ministères et peuvent être modifiés.\r\n\r\nCes jeux de données représentent un portrait à un moment précis, fondé sur les rapports soumis par les ministères fédéraux et les agences fédérales (organisations) au moment de la publication. Les organisations sont responsables de l’exactitude et de l’exhaustivité de leurs données. Bien que des mises à jour puissent être apportées, ces ensembles de données ne font pas l’objet de révisions rétroactives. Lorsque des renseignements à jour sont requis, les utilisateurs sont invités à communiquer directement avec l’organisation concernée. \r\n\r\nPour en savoir plus sur la cible minimale obligatoire de 5 %, visitez : https://www.sac-isc.gc.ca/eng/1691786841904/1691786863431"
+     },
+     "license_id": "ca-ogl-lgo",
+     "license_title": "Open Government Licence - Canada",
+     "license_url": "https://open.canada.ca/en/open-government-licence-canada",
+     "metadata_created": "2025-09-05T18:11:07.550546",
+     "metadata_modified": "2026-11-20T13:01:16.019694",
+     "url": null,
+     "type": "dataset",
+     "state": "active",
+     "private": false,
+     "num_resources": 6,
+     "author": null,
+     "maintainer": null,
+     "organization": {
+      "id": "cf163898-48e7-456f-9cb1-c992208bde3b",
+      "name": "isc-sac",
+      "title": "Indigenous Services Canada | Services aux Autochtones Canada"
+     },
+     "tags": [],
+     "resources": [
+      {
+       "id": "ff1220e6-517b-4011-b97a-59f9c7be0c11",
+       "name": "2025-26 and 2026-27 Planning Report Summary",
+       "format": "CSV",
+       "size": 49508,
+       "url": "/data/dataset/88bd5306-e0a1-46dd-8e02-909931ade592/resource/ff1220e6-517b-4011-b97a-59f9c7be0c11/download/2025-26-and-2026-27-planning-report-summary-updated-9.5.2025.csv",
+       "mimetype": null,
+       "created": "2025-09-05T18:11:07.563111",
+       "last_modified": "2026-04-07T12:22:32.220891",
+       "description": null
+      },
+      {
+       "id": "2c4492e4-d555-4ba4-9222-575aec94011e",
+       "name": "2025-26 and 2026-27 Planned Procurement",
+       "format": "CSV",
+       "size": 503786,
+       "url": "/data/dataset/88bd5306-e0a1-46dd-8e02-909931ade592/resource/2c4492e4-d555-4ba4-9222-575aec94011e/download/edma-dfm-data-management-open-data-2025-2026-dr001038-5-indigenous-procurement-target-planning-d.csv",
+       "mimetype": null,
+       "created": "2025-09-05T18:11:07.563115",
+       "last_modified": "2026-04-07T12:23:10.342905",
+       "description": ""
+      }
+     ]
+    }
+   ]
+  }
+ },
+ "show_ie": {
+  "help": "https://data.gov.ie/api/3/action/help_show?name=package_show",
+  "success": true,
+  "result": {
+   "id": "6326bc2f-a2d3-490f-9255-b08b70e64960",
+   "name": "procurement-of-hot-school-meals",
+   "title": "Procurement of hot school meals",
+   "title_translated": {
+    "en": "Procurement of hot school meals",
+    "ga": ""
+   },
+   "notes_translated": {
+    "en": "The chapter examines the allocation of funding to schools by the Department under the school meals programme. In particular, it reviews the processes in place for the procurement of hot school meals by schools and assesses whether economy is being achieved. ",
+    "ga": ""
+   },
+   "license_id": "CC-BY-4.0",
+   "license_title": "Creative Commons Attribution 4.0",
+   "license_url": "https://creativecommons.org/licenses/by/4.0/",
+   "metadata_created": "2026-12-04T10:50:44.369956",
+   "metadata_modified": "2026-12-04T10:50:57.029848",
+   "url": "https://www.audit.gov.ie/media/5hvjmqia/26-procurement-of-hot-school-meals.pdf",
+   "type": "dataset",
+   "state": "active",
+   "private": false,
+   "num_resources": 1,
+   "author": null,
+   "maintainer": null,
+   "organization": {
+    "id": "50f7ed23-a40c-4c11-8bc4-81535a566550",
+    "name": "office-of-the-comptroller-auditor-general",
+    "title": "Office of the Comptroller & Auditor General"
+   },
+   "tags": [],
+   "resources": [
+    {
+     "id": "8630701c-dbb3-41a6-8cbb-3aba9da42e49",
+     "name": "",
+     "format": "PDF",
+     "size": null,
+     "url": "https://www.audit.gov.ie/media/5hvjmqia/26-procurement-of-hot-school-meals.pdf",
+     "mimetype": "application/pdf",
+     "created": "2026-12-04T10:50:56.807450",
+     "last_modified": null,
+     "description": null
+    }
+   ]
+  }
+ },
+ "not_found_404": {
+  "help": "https://data.gov.ie/api/3/action/help_show?name=package_show",
+  "error": {
+   "__type": "Not Found Error",
+   "message": "Not found"
+  },
+  "success": false
+ },
+ "validation_409": {
+  "help": "https://data.gov.ie/api/3/action/help_show?name=package_search",
+  "error": {
+   "rows": [
+    "Invalid integer",
+    "Please enter an integer value"
+   ],
+   "__type": "Validation Error"
+  },
+  "success": false
+ }
+}

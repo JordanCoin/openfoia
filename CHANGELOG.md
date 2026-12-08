@@ -36,6 +36,79 @@ exhaustive lists.
   redirect the same way, refuses `.onion` outside Tor, accepts only HTML or
   text up to 10 MB, and keeps only the text: the page is never displayed.
   Search results are never fetched automatically.
+- One set of fields for every search result, so any result can be cited and
+  traced to its source, when it was received and the network route it took.
+  `openfoia search` (`--json`, `--csv`), `records search` (`--json`,
+  `--csv`), `crossref --csv` and the agent and MCP search tools all build
+  their rows with the same code: `schema_version`, `source`, `id`, `title`,
+  `url`, `snippet`, `date`, `type`, `query`, `retrieved_at` (UTC), `egress`
+  (`tor`, `direct` or `local`), `credentials` (`personal`, `withheld` or
+  `none`: whether your own API key went with the request) and `confidence`.
+  docs/SEARCH_RESULTS.md says what each field means, when it is empty, and
+  what `retrieved_at` does and does not assert.
+- `openfoia search --csv FILE` (or `--csv -` for stdout, which then carries
+  only CSV) writes the same rows as `--json`. Cells that would run as a
+  spreadsheet formula are prefixed with `'` and control characters are
+  removed, as in every other CSV export, and a file written outside the data
+  directory is recorded so `openfoia purge` removes it.
+- `openfoia agency sync` fills the agency list from the FOIA.gov directory
+  (Department of Justice): every active federal FOIA office, about 400
+  components, with its FOIA email, fax, mailing address and portal, and the
+  median days it took to answer simple and complex requests in its latest
+  annual report, which `agency info` now shows. It asks first, downloads the
+  whole directory (about 13 requests; no search terms are sent) and works
+  offline afterwards. Contact details already stored are kept; where FOIA.gov
+  differs the sync lists the difference, and `--overwrite` replaces them.
+  Components sharing an abbreviation (22 are "OIG") are kept apart and named
+  with their agency. A personal api.data.gov key is used directly and never
+  over Tor, where the shared `DEMO_KEY` is sent instead.
+- Open-data portals as records sources (issue #55). `ckan` searches datasets
+  on CKAN portals worldwide (data.gov.uk, open.canada.ca, data.gov.au,
+  data.gov.ie, opendata.swiss, data.humdata.org, open.africa and others);
+  `socrata` searches the Socrata portals that host most US state and city
+  data. No key needed. `records fetch` stores a dataset's record (publisher,
+  license, dates, description, and its files or export links) in the active
+  case; the data files themselves are not downloaded.
+  - You choose the CKAN portals (`records.ckan_portals` in config.json,
+    `OPENFOIA_CKAN_PORTALS`, or `--portal` for one command; default
+    data.humdata.org, open.africa and data.gov.uk, at most 10). Each one
+    receives the query. Socrata queries go only to Socrata's catalog,
+    api.us.socrata.com (or api.eu.socrata.com), never to the portals.
+  - `records search`, `--all-sources` and `openfoia search` name every host
+    that will receive the query before sending it; the agent and MCP previews
+    list them under `hosts`. Agents cannot choose or add portals.
+  - `openfoia search` without `--source` now includes both, so by default a
+    query also reaches the three CKAN portals and api.us.socrata.com. Set
+    `"ckan_portals": []` to leave CKAN out.
+  - Portals must be HTTPS host names (no IP address, port, user name or
+    local-network name). In direct mode every address must be public and the
+    connection is pinned to it. Redirects are not followed, responses over
+    20 MB are refused, and an error or HTML page is reported as an error,
+    never as "no results". One failing CKAN portal does not hide the others'
+    results, but the search exits non-zero.
+
+### Changed
+
+- `records search --csv` now starts with the search-result fields and puts
+  that source's table columns after them, under the same names as before. A
+  spreadsheet that reads columns by name still finds them; one that reads
+  them by position must skip the first 13.
+- `crossref --csv` now starts with the search-result fields (`query` is the
+  subject name checked, `title` the match details, `egress` `local` for ICIJ
+  and offline OpenSanctions) and keeps its previous columns (`Entity`,
+  `Type`, `Source`, `Match`, `Details`, `URL`) after them.
+- `records search --json` lines now have the search-result fields. `created`
+  is now `date`, `pages` is no longer included (it stays in `--csv` and
+  `--raw` for DocumentCloud), and `source` is the name you search with
+  (`nonprofits`, not `propublica_nonprofit`), so `records fetch --from` now
+  picks up nonprofit results. `--rank` still adds `score`, after the other
+  fields.
+- `openfoia search --json` and the agent and MCP search tools: every result
+  now has `confidence`, `null` unless the source gives a real score (only
+  OpenSanctions does). Before, the key was left out. Results also gain
+  `schema_version`, `query` and `credentials`.
+- Tests compare the database revision with the newest migration instead of a
+  hard-coded number (`openfoia.db.schema_head()`).
 
 ## [5.1.0] - 2026-11-19
 

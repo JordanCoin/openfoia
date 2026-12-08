@@ -87,6 +87,25 @@ openfoia request send \
 openfoia deadlines list
 ```
 
+OpenFOIA ships about 50 federal agencies. To get every federal FOIA office
+(about 400 active components, from the Department of Justice's FOIA.gov
+directory), run once:
+
+```bash
+openfoia agency sync          # asks first; ~13 requests to api.foia.gov
+openfoia agency info FBI      # now shows FOIA.gov's median response times
+```
+
+It downloads the whole directory (no search terms are sent) and fills in each
+agency's FOIA email, fax, mailing address and portal, and the median days it
+took to answer simple and complex requests in its latest annual report.
+Contact details you already have are kept: where FOIA.gov disagrees, the sync
+lists the difference and only replaces it with `--overwrite`. Everything works
+offline afterwards. FOIA.gov's medians describe last year's caseload, not a
+promise about your request. The shared `DEMO_KEY` is rate-limited per IP
+address; a free key from https://api.data.gov/signup/ in
+`OPENFOIA_API_DATA_GOV_KEY` avoids that (it is not sent over Tor).
+
 ### Option B: Analyze existing documents
 
 Got a stack of PDFs from a FOIA response, a leak, or a document dump?
@@ -145,6 +164,7 @@ openfoia records search "Acme Corp" --all-sources
 openfoia search "Acme Corp"                                 # every source, configured route
 openfoia search "Acme Corp" -s sec -s opencorporates -n 5   # only these, 5 results each
 openfoia search "Acme Corp" --egress tor --json --yes > hits.json
+openfoia search "Acme Corp" --csv hits.csv                  # the same rows, for a spreadsheet
 openfoia search "water contamination" -s documentcloud,regulations --since 2020-01-01
 ```
 
@@ -164,12 +184,20 @@ stderr and stdout carries one JSON document:
     {"source": "sec", "status": "error", "reason": "HTTP 503", ...}
   ],
   "results": [
-    {"source": "documentcloud", "title": "...", "url": "https://...", "snippet": "...",
-     "retrieved_at": "2026-11-17T14:02:31Z", "egress": "tor", "id": "23058027",
-     "date": "1977-08-03", "type": "DOCUMENT"}
+    {"schema_version": 1, "source": "documentcloud", "id": "23058027", "title": "...",
+     "url": "https://...", "snippet": "...", "date": "1977-08-03", "type": "DOCUMENT",
+     "query": "Acme Corp", "retrieved_at": "2026-11-17T14:02:31Z", "egress": "tor",
+     "credentials": "none", "confidence": null}
   ]
 }
 ```
+
+Every result has the same fields, in the same order, in `--json`, in `--csv
+FILE` (or `--csv -` for stdout, which then carries only CSV), in `records
+search --json` and `--csv`, in `crossref --csv` and in the agent and MCP
+search tools. [SEARCH_RESULTS.md](SEARCH_RESULTS.md) says what each field
+means, when it is empty, what `egress` and `credentials` record, and what
+`retrieved_at` does and does not assert. Cite `url` with `retrieved_at`.
 
 - Each source is ok, `no_results` (it answered with nothing), `error` (it
   failed; the reason says how) or `skipped` (it was not sent the query; the
@@ -362,6 +390,94 @@ cache or scrape the catalog, so openfoia stores only the records you fetch by
 NAID, nothing from search results, and prints the required notice: this
 product uses the National Archives Catalog API but is not endorsed or
 certified by the National Archives and Records Administration.
+
+#### Open-data portals (`--source ckan`, `--source socrata`)
+
+Many governments publish spreadsheets and databases (budgets, contracts,
+payrolls, inspections) on open-data portals. Most portals run one of two
+platforms, and OpenFOIA searches both for datasets. Neither needs a key.
+
+```bash
+openfoia records search "procurement" -s ckan                         # your chosen CKAN portals
+openfoia records search "procurement" -s ckan --portal data.gov.ie --portal open.canada.ca
+openfoia records search "police overtime" -s socrata --portal data.ny.gov
+openfoia records fetch data.gov.ie:procurement-of-hot-school-meals -s ckan --portal data.gov.ie
+openfoia records fetch data.cityofnewyork.us:k397-673e -s socrata
+```
+
+**CKAN** (`ckan`) runs national portals such as data.gov.uk, open.canada.ca,
+data.gov.au, data.gov.ie and opendata.swiss, and data.humdata.org (the UN's
+Humanitarian Data Exchange) and open.africa. There is no index across CKAN
+portals, so a search goes to each portal you chose, and **each portal's
+operator receives the query** with your IP address (or a Tor exit's). Choose
+them in `config.json`:
+
+```json
+{"records": {"ckan_portals": ["data.gov.ie", "open.canada.ca"]}}
+```
+
+or with `OPENFOIA_CKAN_PORTALS=data.gov.ie,open.canada.ca`. `--portal`
+replaces the list for one command. Without a choice the default is three
+portals: data.humdata.org, open.africa and data.gov.uk. `[]` turns the source
+off, so `openfoia search` skips it. At most 10 portals are searched at once.
+
+**Socrata** (`socrata`) hosts most US state and city portals (data.ny.gov,
+data.texas.gov, data.cityofchicago.org, ...) and some elsewhere (Colombia's
+www.datos.gov.co). Socrata's catalog searches all of them in one request, so
+**only the catalog host receives the query**: api.us.socrata.com, run by Tyler
+Technologies (or api.eu.socrata.com with `"socrata_region": "eu"`, for portals
+hosted in Europe). `--portal` or `records.socrata_domains` limits the results
+to some portals; the catalog still receives the query, and the list, and the
+portals themselves are not contacted.
+
+What the warning says: `records search`, `records search --all-sources` and
+`openfoia search` (and the agent and MCP search tools) name every host that
+will receive the query before sending it, for example
+`ckan sends it to: data.humdata.org, open.africa, ckan.publishing.service.gov.uk`.
+The agent and MCP tools use the portals from your config; they cannot choose
+or add a portal.
+
+What is checked before anything is sent:
+
+- A portal is a host name over HTTPS, optionally with a short path
+  (`open.canada.ca/data`). An `http://` address, an IP address, a port, a user
+  name, or a local-network name (`localhost`, `*.local`, `*.internal`...) is
+  refused. In direct mode the name is resolved first and every address must be
+  public, and the connection is pinned to that answer (the same DNS-rebinding
+  protection as downloads, with the same gap: an `HTTPS_PROXY` from the
+  environment resolves the name itself; see Known Limitation 9 in
+  `docs/THREAT_MODEL.md`). Over Tor nothing is resolved locally.
+- Redirects are never followed. Some well-known names answer elsewhere:
+  data.gov.uk's API is at ckan.publishing.service.gov.uk and Canada's and
+  Australia's are under `/data`, so `data.gov.uk`, `open.canada.ca` and
+  `data.gov.au` are translated, and the warning names the real host. For any
+  other portal that redirects, the error names the host it redirects to; choose
+  that host if it is the portal's new address.
+- An error, a portal that is down, or an HTML page (a login or bot-check page)
+  is reported as an error, never as "no results". When one CKAN portal fails,
+  the others' results are still shown, and the command exits non-zero.
+- Responses over 20 MB are refused. Ids and portal names in responses are
+  checked before they go into a link, and every string from a portal is
+  cleaned of control characters and bidi overrides before it is printed or
+  stored.
+
+`records fetch` stores the dataset's record in the active case: title,
+publisher, license, created and modified dates, description, and the list of
+files (CKAN: each file's name, format, size and URL; Socrata: the columns and
+the CSV and JSON export links). It does not download the data files. CKAN file
+links often point to the publisher's own website, a host this source never
+contacts; open one yourself if you want it, knowing that host will see the
+request. A CKAN fetch is refused before anything is sent if the dataset is on a
+portal not chosen for that run (`--portal` adds one). A Socrata fetch asks the
+same catalog host.
+
+Ids: CKAN results are `portal:name` (`data.gov.ie:procurement-of-hot-school-meals`);
+a dataset page URL works too. Socrata results are `portal:id`
+(`data.ny.gov:2vvn-pdyi`); a bare id or the dataset's URL works too.
+
+Checked on 2026-12-08: catalog.data.gov (the US federal catalog) no longer
+answers the CKAN API, and Brazil's dados.gov.br now needs a key, so neither
+can be used as a CKAN portal here.
 
 GovInfo (`--source govinfo`) works without a key on the shared DEMO_KEY, which
 is rate limited; set `OPENFOIA_GOVINFO_API_KEY` from https://api.data.gov/signup/
@@ -633,7 +749,8 @@ openfoia analyze graph --view
 server, so an MCP client (Claude Desktop, Claude Code, or any other) can use it
 as tools. The tools run the same code as the CLI: `openfoia_search` is
 `openfoia search`, with the same warning, the same Tor rules and the same JSON
-as `openfoia search --json`; `openfoia_docs_grep` is `docs grep`.
+as `openfoia search --json` (each result's fields are in
+[SEARCH_RESULTS.md](SEARCH_RESULTS.md)); `openfoia_docs_grep` is `docs grep`.
 
 ```bash
 openfoia install-extras mcp     # the MCP Python SDK; the core install does not need it

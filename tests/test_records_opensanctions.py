@@ -418,7 +418,7 @@ def test_confidence_only_on_opensanctions_rows(monkeypatch, local_file, no_http)
 
     rows = {r["source"]: r for r in report.rows}
     assert rows["opensanctions"]["confidence"] == 1.0
-    assert "confidence" not in rows["other"]
+    assert rows["other"]["confidence"] is None
     assert rows["other"]["egress"] == "direct"
 
 

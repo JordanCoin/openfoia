@@ -500,6 +500,13 @@ def _alembic_config():
     return cfg
 
 
+def schema_head() -> str:
+    """The newest migration revision this code ships (what ``init``/``db upgrade`` reach)."""
+    from alembic.script import ScriptDirectory  # lazy: heavy; only migrations need it
+
+    return ScriptDirectory.from_config(_alembic_config()).get_current_head()
+
+
 _schema_checked = False
 
 
