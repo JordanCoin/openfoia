@@ -273,12 +273,28 @@ class NetworkConfig:
     max_attempts: int = 3
 
 
+#: The ckan source's portals when config sets none: a small, international set whose
+#: CKAN API answered without a key on 2026-12-08. data.gov.uk's API is at
+#: ckan.publishing.service.gov.uk (records/ckan.py, KNOWN_PORTALS).
+DEFAULT_CKAN_PORTALS = ("data.humdata.org", "open.africa", "data.gov.uk")
+
+
 @dataclass
 class RecordsConfig:
     """Public records adapters (openfoia/records)."""
 
     # One api.data.gov key for fec, govinfo and regulations. None = shared DEMO_KEY.
     api_data_gov_key: str | None = None
+    # Portals the ckan source sends a search to: "host" or "host/path", at most 10.
+    # [] turns the source off. Env OPENFOIA_CKAN_PORTALS (comma-separated).
+    ckan_portals: Any = field(default_factory=lambda: list(DEFAULT_CKAN_PORTALS))
+    # Socrata portal domains a socrata search is limited to; [] = every portal in the
+    # catalog. Either way the query goes to the catalog host, not to the portals.
+    # Env OPENFOIA_SOCRATA_DOMAINS (comma-separated).
+    socrata_domains: Any = field(default_factory=list)
+    # Which Socrata catalog: "us" (api.us.socrata.com) or "eu" (api.eu.socrata.com).
+    # Env OPENFOIA_SOCRATA_REGION.
+    socrata_region: str = "us"
 
 
 @dataclass
@@ -447,6 +463,12 @@ def _merge_config(config: OpenFOIAConfig, data: dict[str, Any]) -> OpenFOIAConfi
         config.records.api_data_gov_key = rec.get("api_data_gov_key") or rec.get(
             "_api_data_gov_key"
         )
+        if "ckan_portals" in rec:
+            config.records.ckan_portals = rec["ckan_portals"]
+        if "socrata_domains" in rec:
+            config.records.socrata_domains = rec["socrata_domains"]
+        if "socrata_region" in rec:
+            config.records.socrata_region = rec["socrata_region"]
 
     return config
 
@@ -545,6 +567,12 @@ def _apply_env_overrides(config: OpenFOIAConfig, prefix: str) -> OpenFOIAConfig:
     # Records
     if v := os.environ.get(f"{prefix}API_DATA_GOV_KEY"):
         config.records.api_data_gov_key = v
+    if v := os.environ.get(f"{prefix}CKAN_PORTALS"):
+        config.records.ckan_portals = [p.strip() for p in v.split(",") if p.strip()]
+    if v := os.environ.get(f"{prefix}SOCRATA_DOMAINS"):
+        config.records.socrata_domains = [d.strip() for d in v.split(",") if d.strip()]
+    if v := os.environ.get(f"{prefix}SOCRATA_REGION"):
+        config.records.socrata_region = v.strip().lower()
 
     return config
 

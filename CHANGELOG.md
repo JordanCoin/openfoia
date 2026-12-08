@@ -38,6 +38,30 @@ exhaustive lists.
   Components sharing an abbreviation (22 are "OIG") are kept apart and named
   with their agency. A personal api.data.gov key is used directly and never
   over Tor, where the shared `DEMO_KEY` is sent instead.
+- Open-data portals as records sources (issue #55). `ckan` searches datasets
+  on CKAN portals worldwide (data.gov.uk, open.canada.ca, data.gov.au,
+  data.gov.ie, opendata.swiss, data.humdata.org, open.africa and others);
+  `socrata` searches the Socrata portals that host most US state and city
+  data. No key needed. `records fetch` stores a dataset's record (publisher,
+  license, dates, description, and its files or export links) in the active
+  case; the data files themselves are not downloaded.
+  - You choose the CKAN portals (`records.ckan_portals` in config.json,
+    `OPENFOIA_CKAN_PORTALS`, or `--portal` for one command; default
+    data.humdata.org, open.africa and data.gov.uk, at most 10). Each one
+    receives the query. Socrata queries go only to Socrata's catalog,
+    api.us.socrata.com (or api.eu.socrata.com), never to the portals.
+  - `records search`, `--all-sources` and `openfoia search` name every host
+    that will receive the query before sending it; the agent and MCP previews
+    list them under `hosts`. Agents cannot choose or add portals.
+  - `openfoia search` without `--source` now includes both, so by default a
+    query also reaches the three CKAN portals and api.us.socrata.com. Set
+    `"ckan_portals": []` to leave CKAN out.
+  - Portals must be HTTPS host names (no IP address, port, user name or
+    local-network name). In direct mode every address must be public and the
+    connection is pinned to it. Redirects are not followed, responses over
+    20 MB are refused, and an error or HTML page is reported as an error,
+    never as "no results". One failing CKAN portal does not hide the others'
+    results, but the search exits non-zero.
 
 ### Changed
 
