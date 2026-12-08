@@ -87,6 +87,25 @@ openfoia request send \
 openfoia deadlines list
 ```
 
+OpenFOIA ships about 50 federal agencies. To get every federal FOIA office
+(about 400 active components, from the Department of Justice's FOIA.gov
+directory), run once:
+
+```bash
+openfoia agency sync          # asks first; ~13 requests to api.foia.gov
+openfoia agency info FBI      # now shows FOIA.gov's median response times
+```
+
+It downloads the whole directory (no search terms are sent) and fills in each
+agency's FOIA email, fax, mailing address and portal, and the median days it
+took to answer simple and complex requests in its latest annual report.
+Contact details you already have are kept: where FOIA.gov disagrees, the sync
+lists the difference and only replaces it with `--overwrite`. Everything works
+offline afterwards. FOIA.gov's medians describe last year's caseload, not a
+promise about your request. The shared `DEMO_KEY` is rate-limited per IP
+address; a free key from https://api.data.gov/signup/ in
+`OPENFOIA_API_DATA_GOV_KEY` avoids that (it is not sent over Tor).
+
 ### Option B: Analyze existing documents
 
 Got a stack of PDFs from a FOIA response, a leak, or a document dump?
@@ -145,6 +164,7 @@ openfoia records search "Acme Corp" --all-sources
 openfoia search "Acme Corp"                                 # every source, configured route
 openfoia search "Acme Corp" -s sec -s opencorporates -n 5   # only these, 5 results each
 openfoia search "Acme Corp" --egress tor --json --yes > hits.json
+openfoia search "Acme Corp" --csv hits.csv                  # the same rows, for a spreadsheet
 openfoia search "water contamination" -s documentcloud,regulations --since 2020-01-01
 ```
 
@@ -164,12 +184,20 @@ stderr and stdout carries one JSON document:
     {"source": "sec", "status": "error", "reason": "HTTP 503", ...}
   ],
   "results": [
-    {"source": "documentcloud", "title": "...", "url": "https://...", "snippet": "...",
-     "retrieved_at": "2026-11-17T14:02:31Z", "egress": "tor", "id": "23058027",
-     "date": "1977-08-03", "type": "DOCUMENT"}
+    {"schema_version": 1, "source": "documentcloud", "id": "23058027", "title": "...",
+     "url": "https://...", "snippet": "...", "date": "1977-08-03", "type": "DOCUMENT",
+     "query": "Acme Corp", "retrieved_at": "2026-11-17T14:02:31Z", "egress": "tor",
+     "credentials": "none", "confidence": null}
   ]
 }
 ```
+
+Every result has the same fields, in the same order, in `--json`, in `--csv
+FILE` (or `--csv -` for stdout, which then carries only CSV), in `records
+search --json` and `--csv`, in `crossref --csv` and in the agent and MCP
+search tools. [SEARCH_RESULTS.md](SEARCH_RESULTS.md) says what each field
+means, when it is empty, what `egress` and `credentials` record, and what
+`retrieved_at` does and does not assert. Cite `url` with `retrieved_at`.
 
 - Each source is ok, `no_results` (it answered with nothing), `error` (it
   failed; the reason says how) or `skipped` (it was not sent the query; the
@@ -605,7 +633,8 @@ openfoia analyze graph --view
 server, so an MCP client (Claude Desktop, Claude Code, or any other) can use it
 as tools. The tools run the same code as the CLI: `openfoia_search` is
 `openfoia search`, with the same warning, the same Tor rules and the same JSON
-as `openfoia search --json`; `openfoia_docs_grep` is `docs grep`.
+as `openfoia search --json` (each result's fields are in
+[SEARCH_RESULTS.md](SEARCH_RESULTS.md)); `openfoia_docs_grep` is `docs grep`.
 
 ```bash
 openfoia install-extras mcp     # the MCP Python SDK; the core install does not need it

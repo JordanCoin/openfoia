@@ -132,7 +132,7 @@ def test_json_rows_carry_provenance(registry):
         assert ISO_UTC.match(row["retrieved_at"]), row["retrieved_at"]
         assert row["egress"] == "direct"
         assert row["url"].startswith(f"https://{row['source']}.example/")
-        assert "confidence" not in row  # no source gives a real one; none is invented
+        assert row["confidence"] is None  # no source gives a real one; none is invented
     assert data["results"][0]["id"] == "documentcloud-0"
 
 

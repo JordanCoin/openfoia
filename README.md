@@ -204,8 +204,11 @@ openfoia search "Acme Corp" --source sec --source opencorporates --limit 5
 openfoia search "Acme Corp" --egress tor --json --yes > hits.json
 ```
 
-Every result carries `source`, `title`, `url`, `snippet`, `retrieved_at` (UTC)
-and `egress` (`tor` or `direct`). `--egress tor` stops with an error when Tor
+Every result carries `source`, `id`, `title`, `url`, `snippet`, `date`, the
+`query`, `retrieved_at` (UTC), `egress` (`tor`, `direct` or `local`) and
+whether a personal key went with it, the same fields in `--json`, `--csv`,
+`records search` and the agent and MCP tools: see
+[docs/SEARCH_RESULTS.md](docs/SEARCH_RESULTS.md). `--egress tor` stops with an error when Tor
 is not running instead of going direct; without `--egress` the configured
 route (`network.tor`) is used. Over Tor, MuckRock and NARA are skipped because
 they only work with your personal key, which would identify you. `--since

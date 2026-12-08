@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import copy
+import csv
 import json
 import socket
 from dataclasses import replace
@@ -589,3 +590,26 @@ def test_agent_preview_lists_hosts_and_sends_nothing(monkeypatch):
     assert reply["hosts"] == {"ckan": [UK]}
     assert any(f"ckan sends it to: {UK}" in line for line in reply["warning"])
     assert sent == []
+
+
+@pytest.mark.parametrize("source", ["ckan", "socrata"])
+def test_records_search_csv_starts_with_the_result_contract(monkeypatch, tmp_path, source):
+    """Portal sources write the shared search-result fields first, then their own columns."""
+    from openfoia.results import FIELDS
+
+    if source == "ckan":
+        serve(monkeypatch, routes(SEARCH_ROUTES))
+        args = ["--portal", "data.gov.uk"]
+    else:
+        sock = json.loads((Path(__file__).parent / "fixtures" / "socrata.json").read_text())
+        serve(monkeypatch, lambda r: httpx.Response(200, json=sock["search"]))
+        args = []
+    out = tmp_path / "rows.csv"
+    r = runner.invoke(
+        app, ["records", "search", "procurement", "-s", source, *args, "--csv", str(out)]
+    )
+    assert r.exit_code == 0, r.output
+    header, first, *_ = list(csv.reader(out.open(encoding="utf-8")))
+    assert tuple(header[: len(FIELDS)]) == FIELDS
+    row = dict(zip(header, first, strict=False))
+    assert row["source"] == source and row["egress"] == "direct" and row["query"] == "procurement"

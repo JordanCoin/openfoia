@@ -54,6 +54,17 @@ from .models import Document as DocModel
 from .models import Request as ReqModel
 from .models import Request as RequestModel
 from .models import utcnow as _utcnow
+from .results import (
+    FIELDS,
+    build_row,
+    csv_cell,
+    csv_values,
+    entity_date,
+    entity_id,
+    entity_row,
+    entity_snippet,
+    utc_now,
+)
 from .termsafe import SafeConsole, safe_cell, safe_json, safe_text
 from .termsafe import safe_markup as _safe
 
@@ -689,17 +700,37 @@ def _csv_stdout_safe(func):
     return wrapper
 
 
-def _csv_cell(v: str) -> str:
-    """Make one upstream value safe for a spreadsheet and a terminal.
+#: One implementation for every CSV cell: see openfoia.results.csv_cell.
+_csv_cell = csv_cell
 
-    Drops control characters (terminal escape injection via `cat file.csv`) and
-    prefixes formula triggers so a cell like =HYPERLINK(...) never executes.
-    A bare "-" placeholder is left alone.
+
+def _write_csv(header: list[Any], rows: list[list[Any]], csv_path: str) -> None:
+    """Write CSV to *csv_path* ('-' = stdout), every cell through _csv_cell.
+
+    The one CSV writer for every command: formula triggers and control
+    characters are neutralised here, '-' writes to the real stdout while
+    @_csv_stdout_safe sends everything else to stderr, and a file outside the
+    data directory is recorded so `purge` finds it.
     """
-    v = "".join(ch for ch in v if ch.isprintable() or ch in " \t")
-    if v != "-" and v.lstrip(" \t")[:1] in ("=", "+", "-", "@"):
-        return "'" + v
-    return v
+    lines = [[_csv_cell(c) for c in header], *([_csv_cell(c) for c in row] for row in rows)]
+    if csv_path == "-":
+        csv.writer(_csv_stdout or sys.stdout).writerows(lines)
+        return
+    from .exports import record_export  # lazy: startup time
+
+    record_export(csv_path)
+    with open(csv_path, "w", newline="", encoding="utf-8") as f:
+        csv.writer(f).writerows(lines)
+    rprint(f"[green]Wrote {len(rows)} rows to {_safe(csv_path)}[/green]")
+
+
+def _table_cells(table: Table) -> tuple[list[str], list[list[str]]]:
+    """A Rich table's header and rows as plain strings."""
+    columns = [
+        [c.plain if isinstance(c, Text) else str(c) for c in col.cells] for col in table.columns
+    ]
+    header = [str(col.header) for col in table.columns]
+    return header, [list(row) for row in zip(*columns, strict=True)]
 
 
 def _emit_table(table: Table, csv_path: str | None) -> None:
@@ -707,21 +738,24 @@ def _emit_table(table: Table, csv_path: str | None) -> None:
     if not csv_path:
         console.print(table)
         return
-    columns = [
-        [_csv_cell(c.plain if isinstance(c, Text) else str(c)) for c in col.cells]
-        for col in table.columns
-    ]
-    rows = [list(row) for row in zip(*columns, strict=True)]
-    header = [_csv_cell(str(col.header)) for col in table.columns]
-    if csv_path == "-":
-        csv.writer(_csv_stdout or sys.stdout).writerows([header, *rows])
-        return
-    from .exports import record_export  # lazy: startup time
+    _write_csv(*_table_cells(table), csv_path)
 
-    record_export(csv_path)
-    with open(csv_path, "w", newline="", encoding="utf-8") as f:
-        csv.writer(f).writerows([header, *rows])
-    rprint(f"[green]Wrote {len(rows)} rows to {csv_path}[/green]")
+
+def _emit_results_csv(rows: list[dict[str, Any]], csv_path: str, table: Table | None = None):
+    """Search results as CSV: the contract's columns (openfoia.results.FIELDS) first.
+
+    *table*, when given, holds the command's own columns for the same rows in
+    the same order. They follow the contract's columns under their own names,
+    so source-specific details stay, and so do readers of the old CSV.
+    """
+    extra_header, extra_rows = _table_cells(table) if table is not None else ([], [])
+    if table is not None and len(extra_rows) != len(rows):
+        raise ValueError("the table's rows do not match the result rows")
+    lines = [
+        [*csv_values(row), *(extra_rows[i] if table is not None else [])]
+        for i, row in enumerate(rows)
+    ]
+    _write_csv([*FIELDS, *extra_header], lines, csv_path)
 
 
 # Subcommands
@@ -3027,14 +3061,17 @@ def agency_info(
             table.add_row("Custodian", agency.custodian_title)
 
         rprint("\n[bold]Contact Information[/bold]")
+        # Text cells: these may come from the FOIA.gov directory, never read as markup.
+        if agency.parent_agency:
+            table.add_row("Part of", Text(agency.parent_agency))
         if agency.foia_email:
-            table.add_row("Email", agency.foia_email)
+            table.add_row("Email", Text(agency.foia_email))
         if agency.foia_fax:
-            table.add_row("Fax", agency.foia_fax)
+            table.add_row("Fax", Text(agency.foia_fax))
         if agency.foia_portal_url:
-            table.add_row("Portal", agency.foia_portal_url)
+            table.add_row("Portal", Text(agency.foia_portal_url))
         if agency.foia_address:
-            table.add_row("Address", agency.foia_address.replace("\n", "\n                      "))
+            table.add_row("Address", Text(agency.foia_address))
 
         table.add_row("Preferred Method", agency.preferred_method.value.replace("_", " ").title())
         table.add_row(
@@ -3043,6 +3080,19 @@ def agency_info(
             if agency.typical_response_days is not None
             else "unknown (no statutory day count)",
         )
+        if agency.median_days_simple is not None or agency.median_days_complex is not None:
+            parts = [
+                f"{label} {days:g} days"
+                for label, days in (
+                    ("simple", agency.median_days_simple),
+                    ("complex", agency.median_days_complex),
+                )
+                if days is not None
+            ]
+            year = f"FY{agency.stats_year} " if agency.stats_year else ""
+            table.add_row("Median response", f"{', '.join(parts)} ({year}FOIA.gov annual report)")
+        if agency.directory_synced_at:
+            table.add_row("Directory", f"FOIA.gov, synced {agency.directory_synced_at:%Y-%m-%d}")
 
         if agency.fee_waiver_criteria:
             table.add_row(
@@ -3054,6 +3104,95 @@ def agency_info(
 
         console.print(table)
         rprint("")
+
+
+@agency_app.command("sync")
+def agency_sync(
+    overwrite: bool = typer.Option(
+        False,
+        "--overwrite",
+        help="Replace stored contact details that differ from FOIA.gov (default: fill blanks only)",
+    ),
+    yes: bool = typer.Option(False, "--yes", "-y", help="Skip the confirmation"),
+    show_conflicts: int = typer.Option(
+        10, "--show-conflicts", help="How many kept-as-stored differences to list"
+    ),
+):
+    """Update federal agencies from the FOIA.gov agency directory (asks first).
+
+    Downloads the whole directory of federal FOIA offices from api.foia.gov
+    (about 13 requests, 4 MB; no search terms are sent) and fills in each
+    agency's FOIA email, fax, mailing address and portal, plus the median days
+    it took to answer simple and complex requests in its latest annual report.
+    Federal components you do not have yet are added; inactive ones are skipped.
+
+    Contact details you already have are kept: a value FOIA.gov disagrees with
+    is listed, and only replaced with --overwrite. Afterwards everything works
+    offline. The server sees your IP (or a Tor exit, with network.tor) and the
+    api.data.gov key: your own (OPENFOIA_API_DATA_GOV_KEY) directly, the shared
+    DEMO_KEY over Tor or without one.
+
+    Examples:
+        openfoia agency sync
+        openfoia agency sync --overwrite
+    """
+    from .config import load_config  # lazy: startup time
+    from .db import ensure_db, get_session  # lazy: startup time
+    from .foiagov import API_HOST, FoiaGovError, api_key_for, apply_directory, fetch_components
+
+    policy = _records_policy_or_exit()
+    key, withheld = api_key_for(policy, load_config().records.api_data_gov_key)
+    which = "the shared DEMO_KEY" if key == "DEMO_KEY" else "your api.data.gov key"
+    rprint(
+        f"[yellow]WARNING: this downloads the FOIA.gov agency directory from {API_HOST} "
+        f"({_route_note(policy)}), about 13 requests. No search terms are sent; the server "
+        f"sees your IP (or a Tor exit) and {which}.[/yellow]"
+    )
+    if withheld:
+        rprint("[yellow]  Your personal api.data.gov key is not sent over Tor.[/yellow]")
+    if not yes and not typer.confirm("Download the FOIA.gov directory?"):
+        rprint("[green]Aborted. Nothing left your machine.[/green]")
+        raise typer.Exit(0)
+
+    try:
+        with Progress(
+            SpinnerColumn(), TextColumn("[progress.description]{task.description}"), console=console
+        ) as progress:
+            progress.add_task("Downloading the FOIA.gov agency directory...", total=None)
+            components = asyncio.run(fetch_components(policy, key))
+    except FoiaGovError as e:
+        rprint(f"[red]Could not read the FOIA.gov directory: {_safe(e)}[/red]")
+        rprint("[dim]Nothing was changed.[/dim]")
+        raise typer.Exit(1) from None
+
+    ensure_db()
+    with get_session() as session:
+        report = apply_directory(session, components, overwrite=overwrite)
+
+    rprint(
+        f"[green]FOIA.gov: {len(components) - report.inactive_skipped} active components "
+        f"({report.inactive_skipped} inactive skipped).[/green]"
+    )
+    rprint(
+        f"  Added {len(report.added)}, updated {len(report.updated)}, "
+        f"already current {report.unchanged}."
+    )
+    for name, fields in report.updated[:10]:
+        rprint(f"  [dim]updated {_safe(name)}: {_safe(', '.join(fields))}[/dim]")
+    if len(report.updated) > 10:
+        rprint(f"  [dim]... and {len(report.updated) - 10} more[/dim]")
+    if report.conflicts:
+        rprint(
+            f"[yellow]{len(report.conflicts)} stored value(s) differ from FOIA.gov and were "
+            "kept (run with --overwrite to replace them):[/yellow]"
+        )
+        for name, fieldname, stored, new in report.conflicts[: max(show_conflicts, 0)]:
+            rprint(
+                f"  {_safe(name)} {fieldname}: kept {_safe(' '.join(stored.split()))!r}; "
+                f"FOIA.gov has {_safe(' '.join(new.split()))!r}"
+            )
+        if len(report.conflicts) > show_conflicts:
+            rprint(f"  [dim]... and {len(report.conflicts) - show_conflicts} more[/dim]")
 
 
 # === Template Commands ===
@@ -5716,36 +5855,51 @@ async def _search_one(adapter, source: str, query: str, limit: int, kwargs: dict
 
 
 def _compact_result(e) -> dict[str, Any]:
+    """One entity for the terminal listings. Machine output uses openfoia.results rows."""
     x = e.extra_data
-    snippet = (x.get("highlights") or [None])[0] or x.get("description") or x.get("snippet")
-    created = next(
-        (
-            x.get(k)
-            for k in (
-                "created_at",
-                "submitted",
-                "filing_date",
-                "date_issued",
-                "posted_date",
-                "publication_date",
-                "date",
-            )
-            if x.get(k)
-        ),
-        None,
-    )
     out = {
-        "id": next(iter(e.identifiers.values()), None),
+        "id": entity_id(e),
         "title": e.name,
         "source": e.source,
         "pages": x.get("pages"),
-        "created": created,
+        "created": entity_date(e),
         "url": e.source_url,
-        "snippet": (snippet or "")[:200],
+        "snippet": entity_snippet(e),
     }
     if "score" in x:
         out["score"] = x["score"]
     return out
+
+
+def _result_rows(
+    entities: list,
+    *,
+    source: str,
+    query: str,
+    egress: str,
+    retrieved_at: str,
+    adapter: Any,
+    ranked: bool = False,
+) -> list[dict[str, Any]]:
+    """Contract rows (openfoia.results) for *entities*.
+
+    *ranked*: `records search --rank` ran, so each row also gets its keyword
+    `score` after the contract's fields (a keyword count, never a confidence).
+    """
+    rows = []
+    for e in entities:
+        row = entity_row(
+            e,
+            source=source,
+            query=query,
+            egress=egress,
+            retrieved_at=retrieved_at,
+            adapter=adapter,
+        )
+        if ranked:
+            row["score"] = e.extra_data.get("score", 0)
+        rows.append(row)
+    return rows
 
 
 def _rank(entities: list, keywords: list[str]) -> list:
@@ -5828,6 +5982,8 @@ def _records_search_all(
         if notice and getattr(adapters["opensanctions"], "has_key", False):
             say(f"Note: OpenSanctions {notice}")
 
+    retrieved_at: dict[str, str] = {}  # source -> when its answer arrived
+
     async def one(source: str):
         for key, owners in _FILTER_SOURCES.items():
             if kwargs.get(key) and source not in owners:
@@ -5847,6 +6003,7 @@ def _records_search_all(
             return source, None, f"error: {e}"
         if result.error:
             return source, None, f"error: {result.error}"
+        retrieved_at[source] = utc_now()
         return source, result, f"ok {result.total_results}"
 
     async def run_all():
@@ -5869,13 +6026,23 @@ def _records_search_all(
         if not result:
             continue
         ents = result.entities[:limit]
-        rows += [(source, _compact_result(e)) for e in (_rank(ents, rank) if rank else ents)]
+        rows += [(source, e) for e in (_rank(ents, rank) if rank else ents)]
     if rank:
-        rows.sort(key=lambda r: -r[1]["score"])
-    for source, c in rows:
+        rows.sort(key=lambda r: -r[1].extra_data["score"])
+    for source, e in rows:
         if json_lines:
-            typer.echo(safe_json(c, default=str))
+            (row,) = _result_rows(
+                [e],
+                source=source,
+                query=query,
+                egress=_egress_label(policy, adapters[source]),
+                retrieved_at=retrieved_at[source],
+                adapter=adapters[source],
+                ranked=bool(rank),
+            )
+            typer.echo(safe_json(row, default=str))
         else:
+            c = _compact_result(e)
             pages = f" ({c['pages']}p)" if c["pages"] else ""
             score = f"{c['score']:>3} " if rank else ""
             line = f"{score}{source:<14} {c['id'] or '-':<12} {c['title']}{pages}"
@@ -5951,7 +6118,9 @@ def records_search(
     limit: int = typer.Option(10, "--limit", "-n", help="Maximum results to display"),
     raw: bool = typer.Option(False, "--raw", help="Print raw JSON output"),
     json_lines: bool = typer.Option(
-        False, "--json", help="One compact JSON object per result, one per line"
+        False,
+        "--json",
+        help="One JSON object per result, one per line (fields: docs/SEARCH_RESULTS.md)",
     ),
     all_sources: bool = typer.Option(
         False,
@@ -5973,7 +6142,12 @@ def records_search(
         False, "--all", help="nara: walk every page (one quota-counted query per 100 hits)"
     ),
     max_hits: int = typer.Option(1000, "--max", help="nara: stop --all after this many hits"),
-    csv_path: str | None = typer.Option(None, "--csv", help=CSV_HELP),
+    csv_path: str | None = typer.Option(
+        None,
+        "--csv",
+        help="Write the results as CSV to this file ('-' for stdout): the fields of "
+        "docs/SEARCH_RESULTS.md, then this source's table columns",
+    ),
 ):
     """Search public records databases.
 
@@ -6171,6 +6345,15 @@ def records_search(
             rprint(f"[red]Search failed: {_safe(e)}[/red]")
         raise typer.Exit(1) from None
 
+    # Provenance for every machine-readable row (openfoia.results): stamped now,
+    # when the answer has arrived.
+    provenance = {
+        "source": source,
+        "query": query,
+        "egress": _egress_label(policy, adapter),
+        "retrieved_at": utc_now(),
+        "adapter": adapter,
+    }
     _log_case_queries([(source, query, None if result.error else result.total_results)])
 
     if result.error:
@@ -6185,23 +6368,62 @@ def records_search(
             rprint(f"[red]{_safe(msg)}[/red]")
         if result.entities:
             _print_search_result(
-                result, source, query, limit, raw, json_lines, filing_type, keywords, csv_path
+                result,
+                source,
+                query,
+                limit,
+                raw,
+                json_lines,
+                filing_type,
+                keywords,
+                csv_path,
+                provenance=provenance,
             )
         raise typer.Exit(1)
 
     _print_search_result(
-        result, source, query, limit, raw, json_lines, filing_type, keywords, csv_path
+        result,
+        source,
+        query,
+        limit,
+        raw,
+        json_lines,
+        filing_type,
+        keywords,
+        csv_path,
+        provenance=provenance,
     )
 
 
 def _print_search_result(
-    result, source, query, limit, raw, json_lines, filing_type, rank=None, csv_path=None
+    result,
+    source,
+    query,
+    limit,
+    raw,
+    json_lines,
+    filing_type,
+    rank=None,
+    csv_path=None,
+    *,
+    provenance: dict[str, Any] | None = None,
 ) -> None:
+    """Print one source's results: a table, raw JSON, or contract rows (--json, --csv).
+
+    *provenance* (source, query, egress, retrieved_at, adapter) is required for
+    --json and --csv, whose rows follow openfoia.results.
+    """
     if rank:
         result.entities = _rank(result.entities, rank)
+
+    def rows_for(entities: list) -> list[dict[str, Any]]:
+        if provenance is None:
+            raise ValueError("--json and --csv rows need the search's provenance")
+        return _result_rows(entities, **provenance, ranked=bool(rank))
+
     if json_lines:
-        for e in result.entities[:limit]:
-            typer.echo(safe_json(_compact_result(e), default=str))
+        for row in rows_for(result.entities[:limit]):
+            typer.echo(safe_json(row, default=str))
         return
 
     if raw:
@@ -6239,6 +6461,13 @@ def _print_search_result(
 
     entities = result.entities[:limit]
 
+    def emit(table: Table) -> None:
+        # --csv: the contract's columns, then this source's table columns.
+        if csv_path:
+            _emit_results_csv(rows_for(entities), csv_path, table)
+        else:
+            console.print(table)
+
     if rank:
         table = Table(expand=True)
         table.add_column("Score", width=5, justify="right")
@@ -6248,7 +6477,7 @@ def _print_search_result(
         for e in entities:
             c = _compact_result(e)
             _row(table, str(c["score"]), c["id"] or "-", e.name, c["snippet"])
-        _emit_table(table, csv_path)
+        emit(table)
         rprint(f"\n[dim]Showing {len(entities)} of {result.total_results} results.[/dim]")
         return
 
@@ -6273,7 +6502,7 @@ def _print_search_result(
                 types_str,
                 (e.extra_data.get("completed") or e.extra_data.get("submitted") or "-")[:10],
             )
-        _emit_table(table, csv_path)
+        emit(table)
         rprint("\n[dim]Download documents: openfoia records download <ID> --source muckrock[/dim]")
 
     elif source == "documentcloud":
@@ -6299,7 +6528,7 @@ def _print_search_result(
                 e.extra_data.get("source", "-") or "-",
                 highlight_str,
             )
-        _emit_table(table, csv_path)
+        emit(table)
         rprint("\n[dim]Fetch full text: openfoia records fetch <ID> --source documentcloud[/dim]")
 
     elif source == "courtlistener":
@@ -6325,7 +6554,7 @@ def _print_search_result(
                 Text(x.get("date") or "-"),
                 Text(filings),
             )
-        _emit_table(table, csv_path)
+        emit(table)
         if result.total_results > 2000:
             rprint("[dim]CourtListener docket counts over 2,000 are estimates (about ±6%).[/dim]")
         rprint(
@@ -6355,7 +6584,7 @@ def _print_search_result(
                 (x.get("dataset") if source == "aleph" else x.get("address")) or "-",
                 x.get("date") or x.get("date_of_birth") or "-",
             )
-        _emit_table(table, csv_path)
+        emit(table)
         dropped = (result.raw_response or {}).get("filtered_out_locally")
         if dropped:
             rprint(
@@ -6384,7 +6613,7 @@ def _print_search_result(
                 or "-",
                 x.get("date") or "-",
             )
-        _emit_table(table, csv_path)
+        emit(table)
         rprint(
             f"\n[dim]Store a dataset's record (metadata and file list): "
             f"openfoia records fetch <ID> -s {source}[/dim]"
@@ -6407,7 +6636,7 @@ def _print_search_result(
                 e.extra_data.get("award_type", "-") or "-",
                 e.extra_data.get("description") or "-",
             )
-        _emit_table(table, csv_path)
+        emit(table)
         rprint("\n[dim]View on USAspending.gov: click award URLs in the table[/dim]")
 
     elif source == "nonprofits":
@@ -6425,7 +6654,7 @@ def _print_search_result(
                 e.extra_data.get("location", "-") or "-",
                 e.extra_data.get("subsection", "-") or "-",
             )
-        _emit_table(table, csv_path)
+        emit(table)
         rprint("\n[dim]View details: openfoia records fetch <EIN> --source nonprofits[/dim]")
 
     elif source == "govinfo":
@@ -6443,7 +6672,7 @@ def _print_search_result(
                 e.extra_data.get("government_author", "-") or "-",
                 e.extra_data.get("date_issued", "-") or "-",
             )
-        _emit_table(table, csv_path)
+        emit(table)
 
     elif source == "fec":
         table = Table(expand=True)
@@ -6460,7 +6689,7 @@ def _print_search_result(
                 e.extra_data.get("committee_name", "-") or "-",
                 (e.extra_data.get("date") or "-")[:10],
             )
-        _emit_table(table, csv_path)
+        emit(table)
         rprint("\n[dim]View on FEC.gov: openfoia records fetch <name> --source fec[/dim]")
 
     elif source == "regulations":
@@ -6478,7 +6707,7 @@ def _print_search_result(
                 e.extra_data.get("document_type", "-") or "-",
                 e.extra_data.get("posted_date", "-") or "-",
             )
-        _emit_table(table, csv_path)
+        emit(table)
 
     elif source == "federalregister":
         table = Table(expand=True)
@@ -6501,7 +6730,7 @@ def _print_search_result(
                 x.get("publication_date") or "-",
                 x.get("comments_close_on") or "-",
             )
-        _emit_table(table, csv_path)
+        emit(table)
         if result.total_results >= 10_000:
             rprint(
                 "[dim]The Federal Register API caps its count at 10,000; there may be more.[/dim]"
@@ -6535,7 +6764,7 @@ def _print_search_result(
                 e.extra_data.get("company_type", "-"),
                 officer_str,
             )
-        _emit_table(table, csv_path)
+        emit(table)
 
     elif source == "sec":
         table = Table()
@@ -6554,7 +6783,7 @@ def _print_search_result(
                 e.identifiers.get("cik", "-"),
                 e.source_url or "-",
             )
-        _emit_table(table, csv_path)
+        emit(table)
 
     elif source == "opensanctions":
         table = Table()
@@ -6582,7 +6811,7 @@ def _print_search_result(
                 "; ".join(x.get("datasets") or []) or "-",
                 ", ".join(x.get("countries") or []) or "-",
             )
-        _emit_table(table, csv_path)
+        emit(table)
         if entities and entities[0].extra_data.get("mode") == "local":
             rprint(
                 "[dim]Offline: whole-name (score 1.00) and alias (0.80) matches only; "
@@ -6603,7 +6832,7 @@ def _print_search_result(
 
         for e in entities:
             _row(table, e.name, e.entity_type, e.source, e.jurisdiction or "-")
-        _emit_table(table, csv_path)
+        emit(table)
 
     rprint(f"\n[dim]Showing {len(entities)} of {result.total_results} results.[/dim]")
 
@@ -7316,6 +7545,13 @@ def _portal_adapter_or_exit(adapter: Any) -> None:
     if reason:
         rprint(f"[red]{_safe(reason)}. Nothing was sent.[/red]")
         raise typer.Exit(1)
+
+
+def _egress_label(policy: EgressPolicy, adapter: Any) -> str:
+    """A result row's egress: local for an adapter answering from this machine, else the route."""
+    if getattr(adapter, "offline", False) is True:
+        return "local"
+    return "tor" if policy.is_tor else "direct"
 
 
 def _route_note(policy: EgressPolicy, *adapters: Any) -> str:
@@ -8240,6 +8476,7 @@ def _search_status_line(s) -> str:
 
 
 @app.command("search")
+@_csv_stdout_safe
 def search_cmd(
     query: str = typer.Argument(..., help="Person, company, contract or topic to search for"),
     source: list[str] | None = typer.Option(
@@ -8269,6 +8506,12 @@ def search_cmd(
         "warnings and prompts go to stderr",
     ),
     yes: bool = typer.Option(False, "--yes", "-y", help="Skip the network confirmation prompt"),
+    csv_path: str | None = typer.Option(
+        None,
+        "--csv",
+        help="Write the results as CSV to this file ('-' for stdout: only CSV goes there). "
+        "Same fields as --json, see docs/SEARCH_RESULTS.md",
+    ),
 ):
     """Search every public-records source at once, with provenance on every result.
 
@@ -8276,7 +8519,9 @@ def search_cmd(
     records search' knows) a few at a time, and reports each source as ok,
     no results, error (with the reason) or skipped (with the reason). A
     source that fails does not stop the others. Each result carries source,
-    title, url, snippet, retrieved_at (UTC) and egress (tor or direct).
+    id, title, url, snippet, date, the query, retrieved_at (UTC), egress (tor,
+    direct or local) and whether a personal key went with it: the same fields
+    in --json and --csv (docs/SEARCH_RESULTS.md).
 
     Before anything is sent it lists the sources and the route and asks for
     confirmation (--yes skips the question). Sources that need a personal key
@@ -8290,6 +8535,7 @@ def search_cmd(
         openfoia search "Acme Corp"
         openfoia search "Acme Corp" -s sec -s opencorporates --limit 5
         openfoia search "Acme Corp" --egress tor --json --yes > hits.json
+        openfoia search "Acme Corp" --csv hits.csv
         openfoia search "water contamination" -s documentcloud,regulations --since 2020-01-01
     """
     from . import search as search_mod  # lazy: startup time
@@ -8299,6 +8545,9 @@ def search_cmd(
     def fail(message: str) -> None:
         _echo(message, err=True)
         raise typer.Exit(1)
+
+    if json_out and csv_path == "-":
+        fail("--json and --csv - both write to stdout; give --csv a file name.")
 
     names = [n for raw in source or [] for n in raw.split(",") if n.strip()] or None
     try:
@@ -8335,6 +8584,13 @@ def search_cmd(
         fail(str(e))
 
     status_lines = [_search_status_line(s) for s in report.statuses]
+    if csv_path:
+        # Same rows as --json, same columns as every other search CSV. With
+        # --json, the "Wrote N rows" note goes to stderr: stdout is the JSON.
+        with contextlib.redirect_stdout(sys.stderr) if json_out else contextlib.nullcontext():
+            _emit_results_csv(report.rows, csv_path)
+        if any(s.status == "error" for s in report.statuses):
+            typer.echo("CSV is incomplete: some sources errored (see below).", err=True)
     if json_out:
         for line in status_lines:
             typer.echo(line, err=True)
@@ -8345,7 +8601,7 @@ def search_cmd(
         for line in status_lines:
             typer.echo(line)
         clean = search_mod.clean
-        for row in report.rows:
+        for row in [] if csv_path else report.rows:
             typer.echo("")
             typer.echo(clean(f"{row['source']} | {(row['date'] or '-')[:10]} | {row['title']}"))
             if row["url"]:
@@ -8405,7 +8661,10 @@ def crossref(
         "(default: config, see 'openfoia egress-status')",
     ),
     csv_path: str | None = typer.Option(
-        None, "--csv", help="Write one row per hit as CSV to this file ('-' for stdout)"
+        None,
+        "--csv",
+        help="Write one row per hit as CSV to this file ('-' for stdout): the fields of "
+        "docs/SEARCH_RESULTS.md, then the subject, match and details",
     ),
 ):
     """Cross-reference extracted entities against external databases.
@@ -8655,9 +8914,12 @@ def crossref(
             rprint("\n  [green]No cross-reference hits found.[/green]")
 
     if csv_path:
+        # The contract's columns (docs/SEARCH_RESULTS.md), then the columns this
+        # CSV had before, under the same names.
         hits = Table()
         for column in ("Entity", "Type", "Source", "Match", "Details", "URL"):
             hits.add_column(column)
+        rows = []
         for result in report.results:
             for hit in result.hits:
                 _row(
@@ -8669,7 +8931,21 @@ def crossref(
                     hit.details,
                     hit.url or "",
                 )
-        _emit_table(hits, csv_path)
+                rows.append(
+                    build_row(
+                        source=hit.source,
+                        # crossref keeps no separate record title: its details line is it
+                        title=hit.details,
+                        url=hit.url,
+                        query=result.entity_name,  # the subject name sent to the source
+                        retrieved_at=hit.retrieved_at,
+                        egress="local"
+                        if hit.source in OFFLINE_SOURCES
+                        else ("tor" if policy.is_tor else "direct"),
+                        confidence=hit.extra.get("score"),
+                    )
+                )
+        _emit_results_csv(rows, csv_path, hits)
         if source_errors:
             rprint("[yellow]CSV is incomplete: some sources errored (see above).[/yellow]")
             raise typer.Exit(1)
