@@ -3027,14 +3027,17 @@ def agency_info(
             table.add_row("Custodian", agency.custodian_title)
 
         rprint("\n[bold]Contact Information[/bold]")
+        # Text cells: these may come from the FOIA.gov directory, never read as markup.
+        if agency.parent_agency:
+            table.add_row("Part of", Text(agency.parent_agency))
         if agency.foia_email:
-            table.add_row("Email", agency.foia_email)
+            table.add_row("Email", Text(agency.foia_email))
         if agency.foia_fax:
-            table.add_row("Fax", agency.foia_fax)
+            table.add_row("Fax", Text(agency.foia_fax))
         if agency.foia_portal_url:
-            table.add_row("Portal", agency.foia_portal_url)
+            table.add_row("Portal", Text(agency.foia_portal_url))
         if agency.foia_address:
-            table.add_row("Address", agency.foia_address.replace("\n", "\n                      "))
+            table.add_row("Address", Text(agency.foia_address))
 
         table.add_row("Preferred Method", agency.preferred_method.value.replace("_", " ").title())
         table.add_row(
@@ -3043,6 +3046,19 @@ def agency_info(
             if agency.typical_response_days is not None
             else "unknown (no statutory day count)",
         )
+        if agency.median_days_simple is not None or agency.median_days_complex is not None:
+            parts = [
+                f"{label} {days:g} days"
+                for label, days in (
+                    ("simple", agency.median_days_simple),
+                    ("complex", agency.median_days_complex),
+                )
+                if days is not None
+            ]
+            year = f"FY{agency.stats_year} " if agency.stats_year else ""
+            table.add_row("Median response", f"{', '.join(parts)} ({year}FOIA.gov annual report)")
+        if agency.directory_synced_at:
+            table.add_row("Directory", f"FOIA.gov, synced {agency.directory_synced_at:%Y-%m-%d}")
 
         if agency.fee_waiver_criteria:
             table.add_row(
@@ -3054,6 +3070,95 @@ def agency_info(
 
         console.print(table)
         rprint("")
+
+
+@agency_app.command("sync")
+def agency_sync(
+    overwrite: bool = typer.Option(
+        False,
+        "--overwrite",
+        help="Replace stored contact details that differ from FOIA.gov (default: fill blanks only)",
+    ),
+    yes: bool = typer.Option(False, "--yes", "-y", help="Skip the confirmation"),
+    show_conflicts: int = typer.Option(
+        10, "--show-conflicts", help="How many kept-as-stored differences to list"
+    ),
+):
+    """Update federal agencies from the FOIA.gov agency directory (asks first).
+
+    Downloads the whole directory of federal FOIA offices from api.foia.gov
+    (about 13 requests, 4 MB; no search terms are sent) and fills in each
+    agency's FOIA email, fax, mailing address and portal, plus the median days
+    it took to answer simple and complex requests in its latest annual report.
+    Federal components you do not have yet are added; inactive ones are skipped.
+
+    Contact details you already have are kept: a value FOIA.gov disagrees with
+    is listed, and only replaced with --overwrite. Afterwards everything works
+    offline. The server sees your IP (or a Tor exit, with network.tor) and the
+    api.data.gov key: your own (OPENFOIA_API_DATA_GOV_KEY) directly, the shared
+    DEMO_KEY over Tor or without one.
+
+    Examples:
+        openfoia agency sync
+        openfoia agency sync --overwrite
+    """
+    from .config import load_config  # lazy: startup time
+    from .db import ensure_db, get_session  # lazy: startup time
+    from .foiagov import API_HOST, FoiaGovError, api_key_for, apply_directory, fetch_components
+
+    policy = _records_policy_or_exit()
+    key, withheld = api_key_for(policy, load_config().records.api_data_gov_key)
+    which = "the shared DEMO_KEY" if key == "DEMO_KEY" else "your api.data.gov key"
+    rprint(
+        f"[yellow]WARNING: this downloads the FOIA.gov agency directory from {API_HOST} "
+        f"({_route_note(policy)}), about 13 requests. No search terms are sent; the server "
+        f"sees your IP (or a Tor exit) and {which}.[/yellow]"
+    )
+    if withheld:
+        rprint("[yellow]  Your personal api.data.gov key is not sent over Tor.[/yellow]")
+    if not yes and not typer.confirm("Download the FOIA.gov directory?"):
+        rprint("[green]Aborted. Nothing left your machine.[/green]")
+        raise typer.Exit(0)
+
+    try:
+        with Progress(
+            SpinnerColumn(), TextColumn("[progress.description]{task.description}"), console=console
+        ) as progress:
+            progress.add_task("Downloading the FOIA.gov agency directory...", total=None)
+            components = asyncio.run(fetch_components(policy, key))
+    except FoiaGovError as e:
+        rprint(f"[red]Could not read the FOIA.gov directory: {_safe(e)}[/red]")
+        rprint("[dim]Nothing was changed.[/dim]")
+        raise typer.Exit(1) from None
+
+    ensure_db()
+    with get_session() as session:
+        report = apply_directory(session, components, overwrite=overwrite)
+
+    rprint(
+        f"[green]FOIA.gov: {len(components) - report.inactive_skipped} active components "
+        f"({report.inactive_skipped} inactive skipped).[/green]"
+    )
+    rprint(
+        f"  Added {len(report.added)}, updated {len(report.updated)}, "
+        f"already current {report.unchanged}."
+    )
+    for name, fields in report.updated[:10]:
+        rprint(f"  [dim]updated {_safe(name)}: {_safe(', '.join(fields))}[/dim]")
+    if len(report.updated) > 10:
+        rprint(f"  [dim]... and {len(report.updated) - 10} more[/dim]")
+    if report.conflicts:
+        rprint(
+            f"[yellow]{len(report.conflicts)} stored value(s) differ from FOIA.gov and were "
+            "kept (run with --overwrite to replace them):[/yellow]"
+        )
+        for name, fieldname, stored, new in report.conflicts[: max(show_conflicts, 0)]:
+            rprint(
+                f"  {_safe(name)} {fieldname}: kept {_safe(' '.join(stored.split()))!r}; "
+                f"FOIA.gov has {_safe(' '.join(new.split()))!r}"
+            )
+        if len(report.conflicts) > show_conflicts:
+            rprint(f"  [dim]... and {len(report.conflicts) - show_conflicts} more[/dim]")
 
 
 # === Template Commands ===

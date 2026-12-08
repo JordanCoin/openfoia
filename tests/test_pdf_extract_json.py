@@ -11,6 +11,7 @@ from pathlib import Path
 
 import pytest
 
+from openfoia.db import schema_head
 from openfoia.pipeline import pdf_extract
 from openfoia.pipeline.pdf_extract import PDFExtractTimeout, extract_text
 
@@ -112,7 +113,7 @@ def test_migration_005_adds_verdict_column(tmp_path, monkeypatch):
     monkeypatch.setenv("OPENFOIA_DATA_DIR", str(tmp_path))
     dbmod.init_db(seed=False)
     con = sqlite3.connect(dbmod.get_db_path())
-    assert con.execute("select version_num from alembic_version").fetchall() == [("009",)]
+    assert con.execute("select version_num from alembic_version").fetchall() == [(schema_head(),)]
     cols = [r[1] for r in con.execute("pragma table_info(document_pages)")]
     assert "verdict" in cols
 
