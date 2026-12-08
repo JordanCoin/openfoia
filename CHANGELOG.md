@@ -10,6 +10,45 @@ exhaustive lists.
 
 ## [Unreleased]
 
+### Added
+
+- One set of fields for every search result, so any result can be cited and
+  traced to its source, when it was received and the network route it took.
+  `openfoia search` (`--json`, `--csv`), `records search` (`--json`,
+  `--csv`), `crossref --csv` and the agent and MCP search tools all build
+  their rows with the same code: `schema_version`, `source`, `id`, `title`,
+  `url`, `snippet`, `date`, `type`, `query`, `retrieved_at` (UTC), `egress`
+  (`tor`, `direct` or `local`), `credentials` (`personal`, `withheld` or
+  `none`: whether your own API key went with the request) and `confidence`.
+  docs/SEARCH_RESULTS.md says what each field means, when it is empty, and
+  what `retrieved_at` does and does not assert.
+- `openfoia search --csv FILE` (or `--csv -` for stdout, which then carries
+  only CSV) writes the same rows as `--json`. Cells that would run as a
+  spreadsheet formula are prefixed with `'` and control characters are
+  removed, as in every other CSV export, and a file written outside the data
+  directory is recorded so `openfoia purge` removes it.
+
+### Changed
+
+- `records search --csv` now starts with the search-result fields and puts
+  that source's table columns after them, under the same names as before. A
+  spreadsheet that reads columns by name still finds them; one that reads
+  them by position must skip the first 13.
+- `crossref --csv` now starts with the search-result fields (`query` is the
+  subject name checked, `title` the match details, `egress` `local` for ICIJ
+  and offline OpenSanctions) and keeps its previous columns (`Entity`,
+  `Type`, `Source`, `Match`, `Details`, `URL`) after them.
+- `records search --json` lines now have the search-result fields. `created`
+  is now `date`, `pages` is no longer included (it stays in `--csv` and
+  `--raw` for DocumentCloud), and `source` is the name you search with
+  (`nonprofits`, not `propublica_nonprofit`), so `records fetch --from` now
+  picks up nonprofit results. `--rank` still adds `score`, after the other
+  fields.
+- `openfoia search --json` and the agent and MCP search tools: every result
+  now has `confidence`, `null` unless the source gives a real score (only
+  OpenSanctions does). Before, the key was left out. Results also gain
+  `schema_version`, `query` and `credentials`.
+
 ## [5.1.0] - 2026-11-19
 
 This release makes OpenFOIA more useful outside the United States and closes
