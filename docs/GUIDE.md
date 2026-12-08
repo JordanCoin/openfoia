@@ -205,6 +205,122 @@ error and the command exits non-zero; "No results found" means the source
 answered and had nothing. MuckRock's API now needs a token: set
 `OPENFOIA_MUCKROCK_TOKEN`.
 
+#### Web search (`--source web`)
+
+The `web` source searches the open web through a
+[SearXNG](https://docs.searxng.org) instance: a meta-search engine that
+passes your query to Google, Bing, DuckDuckGo, Wikipedia and others and
+merges what they return. The engines see the instance's address, not yours.
+**Whoever runs the instance sees every query.** OpenFOIA therefore has no
+default instance: until you set one, `web` is skipped ("no SearXNG instance
+set") and nothing is sent.
+
+```bash
+export OPENFOIA_SEARXNG_URL=http://127.0.0.1:8888   # or in config.json, see below
+openfoia search "Acme Holdings" -s web               # warning names the instance, then asks
+openfoia records search "Acme Holdings bribery" -s web
+openfoia records fetch https://example.org/story.html -s web   # store one result's text
+```
+
+Or in `config.json`: `"records": {"searxng_url": "http://127.0.0.1:8888"}`.
+The environment variable wins.
+
+**Run your own (recommended).** A SearXNG on your own machine means no
+third party sees your queries before the engines do. With Docker:
+
+```bash
+mkdir searxng
+docker run -d --name searxng -p 127.0.0.1:8888:8080 \
+  -v "$PWD/searxng:/etc/searxng" searxng/searxng
+```
+
+The first start writes `searxng/settings.yml`. Add `json` to the formats
+there, then `docker restart searxng`:
+
+```yaml
+search:
+  formats:
+    - html
+    - json        # OpenFOIA reads the JSON format; only html is on by default
+server:
+  limiter: false  # the default; the bot limiter refuses scripts like OpenFOIA (HTTP 429)
+```
+
+Keep the limiter off only on an instance that listens on `127.0.0.1` (as
+above) or your own network, never on one open to the internet. Check it
+works: `curl -s 'http://127.0.0.1:8888/search?q=test&format=json' | head -c 300`
+should print JSON. For other ways to install it, see SearXNG's documentation
+(docs.searxng.org), "Installation container" and "Installation Script".
+
+Your own SearXNG still sends your queries to the engines, **from your own IP
+address**, unless you tell it to use a proxy. To send them through Tor, add
+this to `settings.yml` (Tor listening on 9050):
+
+```yaml
+outgoing:
+  using_tor_proxy: true
+  proxies:
+    all://:
+      - socks5h://127.0.0.1:9050
+```
+
+Inside a Docker container `127.0.0.1` is the container itself, not your
+machine: point the proxy at an address where Tor is reachable from the
+container (or run the container with `--network host`). Many engines,
+Google among them, refuse Tor exits or answer with a CAPTCHA; OpenFOIA
+lists the engines that did not answer.
+
+**Or use an instance you trust**: one your newsroom or someone you know
+runs, that allows `format=json`. Most public instances do not: on
+2026-12-08 six of six from searx.space refused OpenFOIA's requests, five with
+HTTP 429 from the limiter and one with a "Security check" page. An instance
+on the internet must be `https://` (plain `http://` would show your queries
+to every network hop and to a Tor exit), or a `.onion` address.
+
+What happens on each route:
+
+| Instance | Direct (`network.tor` off) | Tor (`--egress tor` or `network.tor`) |
+|---|---|---|
+| On the internet (`https://`) | The operator sees your query and your IP address | Sent through Tor: the operator sees your query and a Tor exit address |
+| `.onion` | Refused: only Tor can reach it, and looking it up directly would leak the name to your DNS resolver | Sent through Tor, to the onion service; no exit node involved |
+| This machine (`localhost`, `127.0.0.1`) | Sent over loopback; SearXNG sends the query on from your IP address unless it uses a proxy | Refused, unless you set `OPENFOIA_SEARXNG_USES_TOR=1` (or `"searxng_uses_tor": true`) to say SearXNG itself uses Tor. Then sent over loopback, directly: Tor cannot reach your own machine's addresses |
+| Your local network (`192.168.x.x`, `.local`, a bare name) | Sent directly | Refused: Tor cannot reach it, and a direct connection would bypass Tor |
+
+In Tor mode with SearXNG on this machine, **OpenFOIA's Tor routing protects
+nothing**: SearXNG, not OpenFOIA, contacts the engines. `OPENFOIA_SEARXNG_USES_TOR`
+is your statement that SearXNG's outgoing proxy is Tor; OpenFOIA cannot check
+it, and if it is wrong the engines see your queries from your real IP address.
+Rows from a local instance carry `"egress": "loopback"`, not `tor`.
+
+Notes:
+
+- The query goes as a POST form, as SearXNG's own search page sends it, so it
+  is not in the URL and not in web-server logs that record URLs. The operator
+  can still log it.
+- SearXNG reads some syntax at the start of a query: `!bang` shortcuts,
+  `!engine` names and `:language`. A bang that would send you to an outside
+  site comes back as a redirect, which OpenFOIA never follows: it reports an
+  error and the query goes nowhere else.
+- Failures are errors, never "no results": HTTP 429 (rate limit or bot
+  limiter), HTTP 403 (JSON turned off, or this client blocked), a redirect, a
+  web page instead of JSON (a CAPTCHA or bot check), or no results while some
+  engines failed. Results with some failed engines are `ok`, and the reason
+  names the engines that did not answer.
+- Result titles, snippets and URLs come from strangers' pages. They are
+  cleaned of terminal escapes and bidi tricks; only `http`/`https` URLs are
+  kept, never with a user name in them, and a non-ASCII host is shown in its
+  `xn--` form so a look-alike domain stands out.
+- OpenFOIA never opens a result URL by itself, and neither the agent tool nor
+  the MCP server can. `openfoia records fetch <URL> -s web` fetches one page
+  when you ask: through the configured route, HTML or text only, at most
+  10 MB, never to this machine or your local network (and a `.onion` only
+  over Tor), with every redirect checked the same way. In direct mode the
+  connection goes only to the public addresses the name was checked against.
+  Only the page's text is kept, in the database (attached to the active case,
+  and encrypted with it after `db encrypt`); the page is never displayed, so
+  nothing on it loads or runs. The site sees the request and your IP address,
+  or a Tor exit's.
+
 #### NARA Catalog (`--source nara`)
 
 The National Archives Catalog holds descriptions of records that agencies have
@@ -766,6 +882,8 @@ openfoia records search "query" --source opencorporates
 openfoia records search "query" --source sec
 openfoia records search "query" --source cia
 openfoia records fetch <CREST|MORI> --source cia  # download + ingest a CIA PDF
+openfoia records search "query" --source web      # your SearXNG (OPENFOIA_SEARXNG_URL)
+openfoia records fetch <URL> --source web         # store one result's text
 openfoia records download <ID>        # Download FOIA docs
 
 # Cross-reference
