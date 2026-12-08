@@ -247,6 +247,94 @@ NAID, nothing from search results, and prints the required notice: this
 product uses the National Archives Catalog API but is not endorsed or
 certified by the National Archives and Records Administration.
 
+#### Open-data portals (`--source ckan`, `--source socrata`)
+
+Many governments publish spreadsheets and databases (budgets, contracts,
+payrolls, inspections) on open-data portals. Most portals run one of two
+platforms, and OpenFOIA searches both for datasets. Neither needs a key.
+
+```bash
+openfoia records search "procurement" -s ckan                         # your chosen CKAN portals
+openfoia records search "procurement" -s ckan --portal data.gov.ie --portal open.canada.ca
+openfoia records search "police overtime" -s socrata --portal data.ny.gov
+openfoia records fetch data.gov.ie:procurement-of-hot-school-meals -s ckan --portal data.gov.ie
+openfoia records fetch data.cityofnewyork.us:k397-673e -s socrata
+```
+
+**CKAN** (`ckan`) runs national portals such as data.gov.uk, open.canada.ca,
+data.gov.au, data.gov.ie and opendata.swiss, and data.humdata.org (the UN's
+Humanitarian Data Exchange) and open.africa. There is no index across CKAN
+portals, so a search goes to each portal you chose, and **each portal's
+operator receives the query** with your IP address (or a Tor exit's). Choose
+them in `config.json`:
+
+```json
+{"records": {"ckan_portals": ["data.gov.ie", "open.canada.ca"]}}
+```
+
+or with `OPENFOIA_CKAN_PORTALS=data.gov.ie,open.canada.ca`. `--portal`
+replaces the list for one command. Without a choice the default is three
+portals: data.humdata.org, open.africa and data.gov.uk. `[]` turns the source
+off, so `openfoia search` skips it. At most 10 portals are searched at once.
+
+**Socrata** (`socrata`) hosts most US state and city portals (data.ny.gov,
+data.texas.gov, data.cityofchicago.org, ...) and some elsewhere (Colombia's
+www.datos.gov.co). Socrata's catalog searches all of them in one request, so
+**only the catalog host receives the query**: api.us.socrata.com, run by Tyler
+Technologies (or api.eu.socrata.com with `"socrata_region": "eu"`, for portals
+hosted in Europe). `--portal` or `records.socrata_domains` limits the results
+to some portals; the catalog still receives the query, and the list, and the
+portals themselves are not contacted.
+
+What the warning says: `records search`, `records search --all-sources` and
+`openfoia search` (and the agent and MCP search tools) name every host that
+will receive the query before sending it, for example
+`ckan sends it to: data.humdata.org, open.africa, ckan.publishing.service.gov.uk`.
+The agent and MCP tools use the portals from your config; they cannot choose
+or add a portal.
+
+What is checked before anything is sent:
+
+- A portal is a host name over HTTPS, optionally with a short path
+  (`open.canada.ca/data`). An `http://` address, an IP address, a port, a user
+  name, or a local-network name (`localhost`, `*.local`, `*.internal`...) is
+  refused. In direct mode the name is resolved first and every address must be
+  public, and the connection is pinned to that answer (the same DNS-rebinding
+  protection as downloads, with the same gap: an `HTTPS_PROXY` from the
+  environment resolves the name itself; see Known Limitation 9 in
+  `docs/THREAT_MODEL.md`). Over Tor nothing is resolved locally.
+- Redirects are never followed. Some well-known names answer elsewhere:
+  data.gov.uk's API is at ckan.publishing.service.gov.uk and Canada's and
+  Australia's are under `/data`, so `data.gov.uk`, `open.canada.ca` and
+  `data.gov.au` are translated, and the warning names the real host. For any
+  other portal that redirects, the error names the host it redirects to; choose
+  that host if it is the portal's new address.
+- An error, a portal that is down, or an HTML page (a login or bot-check page)
+  is reported as an error, never as "no results". When one CKAN portal fails,
+  the others' results are still shown, and the command exits non-zero.
+- Responses over 20 MB are refused. Ids and portal names in responses are
+  checked before they go into a link, and every string from a portal is
+  cleaned of control characters and bidi overrides before it is printed or
+  stored.
+
+`records fetch` stores the dataset's record in the active case: title,
+publisher, license, created and modified dates, description, and the list of
+files (CKAN: each file's name, format, size and URL; Socrata: the columns and
+the CSV and JSON export links). It does not download the data files. CKAN file
+links often point to the publisher's own website, a host this source never
+contacts; open one yourself if you want it, knowing that host will see the
+request. A CKAN fetch is refused before anything is sent if the dataset is on a
+portal not chosen for that run (`--portal` adds one). A Socrata fetch asks the
+same catalog host.
+
+Ids: CKAN results are `portal:name` (`data.gov.ie:procurement-of-hot-school-meals`);
+a dataset page URL works too. Socrata results are `portal:id`
+(`data.ny.gov:2vvn-pdyi`); a bare id or the dataset's URL works too.
+
+Checked on 2026-12-08: catalog.data.gov (the US federal catalog) no longer
+answers the CKAN API, and Brazil's dados.gov.br now needs a key, so neither
+can be used as a CKAN portal here.
+
 GovInfo (`--source govinfo`) works without a key on the shared DEMO_KEY, which
 is rate limited; set `OPENFOIA_GOVINFO_API_KEY` from https://api.data.gov/signup/
 for your own limit.
