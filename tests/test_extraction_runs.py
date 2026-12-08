@@ -18,6 +18,7 @@ import pytest
 from typer.testing import CliRunner
 
 from openfoia.cli import app
+from openfoia.db import schema_head
 from openfoia.models import EntityType
 
 runner = CliRunner()
@@ -140,7 +141,7 @@ def test_fresh_database_has_runs_table_and_entity_run_column():
     from openfoia.db import init_db
 
     init_db(seed=False)
-    assert _rows("select version_num from alembic_version") == [("009",)]
+    assert _rows("select version_num from alembic_version") == [(schema_head(),)]
     cols = {r[1] for r in _rows("pragma table_info(extraction_runs)")}
     assert {
         "id",
@@ -195,7 +196,7 @@ def test_upgrade_from_007_keeps_entities_without_a_run(data_dir, monkeypatch):
     with dbmod.get_session() as s:
         (ent,) = current_entities(s.query(Entity)).all()
         assert ent.id == "e1" and ent.extraction_run_id is None
-    assert _rows("select version_num from alembic_version") == [("009",)]
+    assert _rows("select version_num from alembic_version") == [(schema_head(),)]
 
     # The ADD COLUMN carries a real foreign key with ON DELETE CASCADE.
     run_id = _store("d1", "Ana New", "Bo New")

@@ -87,6 +87,25 @@ openfoia request send \
 openfoia deadlines list
 ```
 
+OpenFOIA ships about 50 federal agencies. To get every federal FOIA office
+(about 400 active components, from the Department of Justice's FOIA.gov
+directory), run once:
+
+```bash
+openfoia agency sync          # asks first; ~13 requests to api.foia.gov
+openfoia agency info FBI      # now shows FOIA.gov's median response times
+```
+
+It downloads the whole directory (no search terms are sent) and fills in each
+agency's FOIA email, fax, mailing address and portal, and the median days it
+took to answer simple and complex requests in its latest annual report.
+Contact details you already have are kept: where FOIA.gov disagrees, the sync
+lists the difference and only replaces it with `--overwrite`. Everything works
+offline afterwards. FOIA.gov's medians describe last year's caseload, not a
+promise about your request. The shared `DEMO_KEY` is rate-limited per IP
+address; a free key from https://api.data.gov/signup/ in
+`OPENFOIA_API_DATA_GOV_KEY` avoids that (it is not sent over Tor).
+
 ### Option B: Analyze existing documents
 
 Got a stack of PDFs from a FOIA response, a leak, or a document dump?
