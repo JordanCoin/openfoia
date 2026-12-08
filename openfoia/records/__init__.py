@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING
 from .aleph import AlephAdapter
 from .base import DataGovAdapter
 from .cia import CIAReadingRoomAdapter
+from .ckan import CKANAdapter
 from .companies_house import CompaniesHouseAdapter
 from .courtlistener import CourtListenerAdapter
 from .documentcloud import DocumentCloudAdapter
@@ -25,6 +26,7 @@ from .opensanctions import OpenSanctionsAdapter
 from .propublica_nonprofit import ProPublicaNonprofitAdapter
 from .regulations import RegulationsGovAdapter
 from .sec_edgar import SECEdgarAdapter
+from .socrata import SocrataAdapter
 from .usaspending import USASpendingAdapter
 
 if TYPE_CHECKING:
@@ -45,6 +47,7 @@ def get_adapter(
     *,
     egress: EgressPolicy | None = None,
     api_data_gov_key: str | None = None,
+    portals: list[str] | None = None,
 ) -> RecordAdapter:
     """Instantiate and return the adapter for the given source name.
 
@@ -55,12 +58,20 @@ def get_adapter(
     api.data.gov sources; None leaves them on DEMO_KEY. Over Tor the adapter
     withholds any personal key and uses DEMO_KEY (RecordAdapter._personal_credential).
 
+    *portals* (the CLI's ``--portal``) replaces the configured portal list of a
+    source that has one (ckan, socrata); None uses config. ValueError for any
+    other source, so a portal choice is never silently ignored.
+
     Raises KeyError if the source is not registered.
     """
     if name not in _REGISTRY:
         available = ", ".join(sorted(_REGISTRY.keys()))
         raise KeyError(f"Unknown records source '{name}'. Available: {available}")
     cls = _REGISTRY[name]
+    if getattr(cls, "takes_portals", False):
+        return cls(portals=portals, egress=egress)
+    if portals is not None:
+        raise ValueError(f"The {name} source has no portal choice (--portal).")
     if issubclass(cls, DataGovAdapter):
         return cls(api_key=api_data_gov_key, egress=egress)
     return cls(egress=egress)
@@ -89,6 +100,8 @@ def _auto_register() -> None:
     register("opensanctions", OpenSanctionsAdapter)
     register("aleph", AlephAdapter)
     register("companieshouse", CompaniesHouseAdapter)
+    register("ckan", CKANAdapter)
+    register("socrata", SocrataAdapter)
 
 
 _auto_register()

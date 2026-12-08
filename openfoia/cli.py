@@ -5653,7 +5653,14 @@ _FILTER_SOURCES = {
     "docket": ("federalregister",),
 }
 #: Sources whose search is paged until the CLI's --limit, with their page-size cap.
-_PAGED_SOURCES = {"documentcloud": 100, "federalregister": 1000, "aleph": 50, "companieshouse": 100}
+_PAGED_SOURCES = {
+    "documentcloud": 100,
+    "federalregister": 1000,
+    "aleph": 50,
+    "companieshouse": 100,
+    "ckan": 50,  # per portal
+    "socrata": 100,
+}
 #: Sources that cannot answer without a personal key: skipped in --all-sources without one.
 _KEYED_SOURCES = {
     "nara": "OPENFOIA_NARA_API_KEY",
@@ -5663,6 +5670,8 @@ _KEYED_SOURCES = {
 }
 #: Sources whose adapter reads a personal key and says what sending it reveals.
 _PERSONAL_KEY_SOURCES = ("aleph", "companieshouse")
+#: Sources whose hosts are the user's choice of portals (--portal, records.*_portals/domains).
+_PORTAL_SOURCES = ("ckan", "socrata")
 
 
 def _courtlistener_note(requests: int = 1) -> str:
@@ -5689,8 +5698,9 @@ async def _search_one(adapter, source: str, query: str, limit: int, kwargs: dict
     while True:
         result = await adapter.search(query, page=page, page_size=per_page, **kwargs)
         if result.error:
-            # Keep pages 1..N-1; the attached error still fails the command.
-            result.entities = entities[:limit]
+            # Keep pages 1..N-1 and whatever the failing page did return (ckan: the
+            # portals that answered); the attached error still fails the command.
+            result.entities = (entities + list(result.entities))[:limit]
             return result
         entities.extend(result.entities)
         if (
@@ -5797,6 +5807,10 @@ def _records_search_all(
     )
     if local:
         say(f"Searched on this machine only, nothing sent: {', '.join(local)}")
+    for portal_source in _PORTAL_SOURCES:
+        portal_adapter = adapters.get(portal_source)
+        if portal_adapter is not None and not portal_adapter.unavailable_reason():
+            say(_portal_hosts_note(portal_source, portal_adapter))
     if "nara" in sources and getattr(adapters["nara"], "has_key", False):
         from .records.nara import ATTRIBUTION  # lazy: startup time
 
@@ -5887,7 +5901,16 @@ def records_search(
         help=(
             "Data source (opencorporates, sec, muckrock, documentcloud, usaspending, "
             "nonprofits, govinfo, fec, regulations, federalregister, cia, nara, courtlistener, "
-            "opensanctions, aleph, companieshouse)"
+            "opensanctions, aleph, companieshouse, ckan, socrata)"
+        ),
+    ),
+    portal: list[str] | None = typer.Option(
+        None,
+        "--portal",
+        help=(
+            "ckan: portal(s) to search instead of records.ckan_portals (e.g. data.gov.ie, "
+            "open.canada.ca); socrata: portal domain(s) to limit the catalog search to "
+            "(e.g. data.ny.gov). Repeat or comma-separate. HTTPS host names only"
         ),
     ),
     jurisdiction: str | None = typer.Option(
@@ -5980,6 +6003,12 @@ def records_search(
                         (key: OPENFOIA_ALEPH_API_KEY; OCCRP account, journalism only)
       companieshouse  - UK companies, directors, owners (PSC), filing history
                         (key: OPENFOIA_COMPANIES_HOUSE_API_KEY; 600 requests / 5 min)
+      ckan            - Datasets on CKAN open-data portals (national and city portals
+                        worldwide). Goes to each portal in records.ckan_portals or
+                        --portal; default data.humdata.org, open.africa, data.gov.uk
+      socrata         - Datasets on Socrata portals (most US state and city portals).
+                        Goes only to Socrata's catalog (api.us.socrata.com);
+                        --portal limits it to some portals
 
     Examples:
         openfoia records search "Acme Corp" --source opencorporates
@@ -5998,9 +6027,16 @@ def records_search(
         openfoia records search "Ivar Testerov" -s opensanctions
         openfoia records search "Acme Holdings" -s aleph -t company -j gb
         openfoia records search "Jane Smith" -s companieshouse -t officer
+        openfoia records search "procurement" -s ckan --portal data.gov.ie
+        openfoia records search "police overtime" -s socrata --portal data.ny.gov
     """
     from .config import load_config  # lazy: startup time
     from .records import list_sources  # lazy: startup time
+
+    if portal and all_sources:
+        rprint("[red]--portal cannot be combined with --all-sources.[/red]")
+        raise typer.Exit(1)
+    portals = _portal_option_or_exit(source, portal)
 
     if (ancestor or all_pages) and source != "nara":
         rprint("[red]--ancestor and --all are only supported with --source nara.[/red]")
@@ -6045,12 +6081,14 @@ def records_search(
         raise typer.Exit(1)
 
     policy, adapter = _records_adapter_or_exit(
-        source, api_data_gov_key=load_config().records.api_data_gov_key
+        source, api_data_gov_key=load_config().records.api_data_gov_key, portals=portals
     )
     offline = getattr(adapter, "offline", False) is True
     # Pipe-safe modes: stdout carries only JSON, so no spinner or Rich markup.
     quiet = raw or json_lines
 
+    if source in _PORTAL_SOURCES:
+        _portal_adapter_or_exit(adapter)  # a bad portal name: exits before anything is sent
     if source == "courtlistener":
         _courtlistener_key_or_exit(adapter)  # before "Sending": without a key nothing is sent
     if source == "opensanctions":
@@ -6072,6 +6110,15 @@ def records_search(
             f"({_route_note(policy, adapter)}).",
             err=True,
         )
+    elif source in _PORTAL_SOURCES:
+        from .search import search_hosts  # lazy: startup time
+
+        _echo(
+            f"Sending {query!r} to {', '.join(search_hosts(adapter))} "
+            f"({_route_note(policy, adapter)}).",
+            err=True,
+        )
+        _echo(f"Note: {source}: {adapter.search_notice}", err=True)
     elif source != "cia":
         _echo(f"Sending {query!r} to {source} ({_route_note(policy, adapter)}).", err=True)
     if source == "cia":
@@ -6131,7 +6178,7 @@ def records_search(
         # non-zero (on stderr in pipe-safe modes so stdout stays parseable).
         msg = f"Search error ({source}): {result.error}"
         if result.entities:
-            msg += f" Showing the {len(result.entities)} results retrieved before it failed."
+            msg += f" Showing the {len(result.entities)} results that were retrieved."
         if quiet:
             _echo(msg, err=True)
         else:
@@ -6316,6 +6363,32 @@ def _print_search_result(
                 "and were dropped here.[/dim]"
             )
         rprint(f"\n[dim]Fetch and store a record: openfoia records fetch <ID> -s {source}[/dim]")
+
+    elif source in _PORTAL_SOURCES:
+        # Text cells: upstream strings are never read as Rich markup.
+        table = Table(expand=True)
+        # Folded, never cut: the ID (portal:name) is what `records fetch` takes.
+        table.add_column("ID", style="dim", min_width=14, ratio=3, overflow="fold")
+        table.add_column("Dataset", style="cyan", ratio=3)
+        table.add_column("Publisher", ratio=2)
+        table.add_column("Formats" if source == "ckan" else "Category", ratio=1)
+        table.add_column("Updated", width=10)
+        for e in entities:
+            x = e.extra_data
+            _row(
+                table,
+                next(iter(e.identifiers.values()), "-"),
+                e.name,
+                x.get("publisher") or "-",
+                (", ".join(x.get("formats") or []) if source == "ckan" else x.get("category"))
+                or "-",
+                x.get("date") or "-",
+            )
+        _emit_table(table, csv_path)
+        rprint(
+            f"\n[dim]Store a dataset's record (metadata and file list): "
+            f"openfoia records fetch <ID> -s {source}[/dim]"
+        )
 
     elif source == "usaspending":
         table = Table(expand=True)
@@ -6766,6 +6839,14 @@ def records_fetch(
         help="nara: download every digital object to <data>/nara/<NAID>/ and ingest it",
     ),
     as_json: bool = typer.Option(False, "--json", help="With --list-objects: print JSON"),
+    portal: list[str] | None = typer.Option(
+        None,
+        "--portal",
+        help=(
+            "ckan: portal(s) allowed for this run instead of records.ckan_portals "
+            "(a dataset on another portal is refused before anything is sent)"
+        ),
+    ),
 ):
     """Fetch documents' full text and save them to the local database.
 
@@ -6785,7 +6866,14 @@ def records_fetch(
         openfoia records fetch 2026-21024 -s federalregister
         openfoia records fetch 4214664 rd:2974081 -s courtlistener
         openfoia records fetch NK-a1b2c3 -s opensanctions
+        openfoia records fetch data.gov.ie:procurement-of-hot-school-meals -s ckan \\
+            --portal data.gov.ie
+        openfoia records fetch data.cityofnewyork.us:k397-673e -s socrata
+
+    ckan and socrata store the dataset's record (publisher, license, dates,
+    description and its files or export links), not the data files themselves.
     """
+    portals = _portal_option_or_exit(source, portal)
     if (list_objects or objects) and source != "nara":
         rprint("[red]--list-objects and --objects are only supported with --source nara.[/red]")
         raise typer.Exit(1)
@@ -6819,6 +6907,15 @@ def records_fetch(
         except ValueError as e:
             rprint(f"[red]{escape(str(e))}[/red]")
             raise typer.Exit(2) from None
+    if source in _PORTAL_SOURCES:
+        from .records import ckan, socrata  # lazy: startup time
+
+        canonical = {"ckan": ckan, "socrata": socrata}[source].canonical_id
+        try:
+            ids = list(dict.fromkeys(canonical(i) for i in ids))
+        except ValueError as e:
+            rprint(f"[red]{_safe(e)}[/red]")
+            raise typer.Exit(2) from None
     if source == "cia":
         for doc_id in ids:
             _records_fetch_cia(doc_id)
@@ -6843,6 +6940,8 @@ def records_fetch(
         "opensanctions": "OS-",
         "aleph": "ALEPH-",
         "companieshouse": "CH-",
+        "ckan": "CKAN-",
+        "socrata": "SOCRATA-",
     }
     if source == "opensanctions":
         from .records.opensanctions import valid_id  # lazy: startup time
@@ -6862,7 +6961,7 @@ def records_fetch(
     from .cases import active_case_id_in_db  # lazy: startup time
     from .db import get_db_path, get_session  # lazy: startup time
 
-    policy, adapter = _records_adapter_or_exit(source)
+    policy, adapter = _records_adapter_or_exit(source, portals=portals)
     offline = getattr(adapter, "offline", False) is True
     if source == "courtlistener":
         _courtlistener_key_or_exit(adapter)
@@ -6870,9 +6969,22 @@ def records_fetch(
         _opensanctions_usable_or_exit(adapter)
     if source in _PERSONAL_KEY_SOURCES:
         _personal_key_or_exit(adapter)
+    if source in _PORTAL_SOURCES:
+        _portal_adapter_or_exit(adapter)
+        try:
+            hosts = adapter.fetch_hosts(ids)  # every host contacted, checked before any request
+        except ValueError as e:
+            rprint(f"[red]{_safe(e)} Nothing was sent.[/red]")
+            raise typer.Exit(2) from None
     if offline:
         typer.echo(
             f"Reading {source} from this machine ({adapter.local_notice}); nothing is sent.",
+            err=True,
+        )
+    elif source in _PORTAL_SOURCES:
+        _echo(
+            f"Fetching {len(ids)} dataset record(s) from {', '.join(hosts)} "
+            f"({_route_note(policy, adapter)}).",
             err=True,
         )
     else:
@@ -7171,6 +7283,39 @@ def _records_adapter_or_exit(source: str, **kwargs: Any) -> tuple[EgressPolicy, 
     if not adapter.offline:
         _check_tor_or_exit(policy)
     return policy, adapter
+
+
+def _portal_hosts_note(source: str, adapter: Any) -> str:
+    """'Note: ckan sends it to: a, b, c. ...': every host a portal source's request reaches."""
+    from .search import search_hosts  # lazy: startup time
+
+    hosts = search_hosts(adapter)
+    notice = getattr(adapter, "search_notice", "")
+    return f"Note: {source} sends it to: {', '.join(hosts) or 'no host'}. {notice}".strip()
+
+
+def _portal_option_or_exit(source: str, portal: list[str] | None) -> list[str] | None:
+    """--portal values for a portal source, None when not given; exit for any other source."""
+    if not portal:
+        return None
+    if source not in _PORTAL_SOURCES:
+        rprint(
+            f"[red]--portal is only supported with --source {' or '.join(_PORTAL_SOURCES)}.[/red]"
+        )
+        raise typer.Exit(1)
+    values = [v.strip() for raw in portal for v in raw.split(",") if v.strip()]
+    if not values:
+        rprint("[red]--portal needs a portal host name (e.g. --portal data.gov.ie).[/red]")
+        raise typer.Exit(1)
+    return values
+
+
+def _portal_adapter_or_exit(adapter: Any) -> None:
+    """Stop before anything is sent when a portal source's portal list is unusable."""
+    reason = adapter.unavailable_reason()
+    if reason:
+        rprint(f"[red]{_safe(reason)}. Nothing was sent.[/red]")
+        raise typer.Exit(1)
 
 
 def _route_note(policy: EgressPolicy, *adapters: Any) -> str:

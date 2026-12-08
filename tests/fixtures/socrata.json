@@ -1,0 +1,202 @@
+{
+ "_source": "Live responses captured 2026-12-08, trimmed (fewer rows, columns, keys).",
+ "search": {
+  "results": [
+   {
+    "resource": {
+     "name": "Citywide Payroll Data (Fiscal Year)",
+     "id": "k397-673e",
+     "description": "Data is collected because of public interest in how the City’s budget is being spent on salary and overtime pay for all municipal employees. Data is input into the City's Personnel Management System (“PMS”) by the respective user Agencies. Each record represents the following statistics for every city employee: Agency, Last Name, First Name, Middle Initial, Agency Start Date, Work Location Borough",
+     "attribution": "Office of Payroll Administration (OPA)",
+     "attribution_link": null,
+     "type": "dataset",
+     "updatedAt": "2026-10-29T13:51:07.000Z",
+     "createdAt": "2015-10-31T16:15:21.000Z",
+     "data_updated_at": "2026-10-29T13:51:07.000Z",
+     "metadata_updated_at": "2026-10-29T13:47:00.000Z",
+     "columns_name": [
+      "Regular Gross Paid",
+      "Leave Status as of June 30",
+      "Last Name",
+      "Regular Hours"
+     ],
+     "columns_field_name": [
+      "regular_gross_paid",
+      "leave_status_as_of_june_30",
+      "last_name",
+      "regular_hours"
+     ],
+     "columns_datatype": [
+      "Number",
+      "Text",
+      "Text",
+      "Number"
+     ],
+     "download_count": 81070,
+     "publication_date": "2023-11-28T17:52:17.000Z",
+     "provenance": "official"
+    },
+    "classification": {
+     "categories": [],
+     "tags": [],
+     "domain_category": "City Government",
+     "domain_tags": []
+    },
+    "metadata": {
+     "domain": "data.cityofnewyork.us"
+    },
+    "permalink": "https://data.cityofnewyork.us/d/k397-673e",
+    "link": "https://data.cityofnewyork.us/City-Government/Citywide-Payroll-Data-Fiscal-Year-/k397-673e",
+    "owner": {
+     "display_name": "NYC OpenData"
+    }
+   },
+   {
+    "resource": {
+     "name": "City-Parish Employee Annual Salaries",
+     "id": "g9vh-zeiw",
+     "description": "City-Parish employees' annual salaries and other payroll related information. Information is calculated after the last payroll is run for the year specified.  Some fields, such as job title and department, are accurate as of the time the data was captured for Open Data BR.  For example, if an employee worked for three departments throughout the year, only the department they worked for at the time",
+     "attribution": "City of Baton Rouge - Human Resources",
+     "attribution_link": "https://brla.gov/hr",
+     "type": "dataset",
+     "updatedAt": "2026-01-13T20:09:24.000Z",
+     "createdAt": "2019-09-24T16:19:24.000Z",
+     "data_updated_at": "2026-01-13T20:09:24.000Z",
+     "metadata_updated_at": "2026-01-13T20:09:21.000Z",
+     "columns_name": [
+      "MEAL ALLOWANCE",
+      "UNIQUEID",
+      "FIELD TRAINING PAY",
+      "COMMANDER PAY"
+     ],
+     "columns_field_name": [
+      "meal_allowance",
+      "uniqueid",
+      "field_train_pay",
+      "commdr_pay"
+     ],
+     "columns_datatype": [
+      "Number",
+      "Text",
+      "Number",
+      "Number"
+     ],
+     "download_count": 7915,
+     "publication_date": "2019-11-04T02:44:34.000Z",
+     "provenance": "official"
+    },
+    "classification": {
+     "categories": [],
+     "tags": [],
+     "domain_category": "Government",
+     "domain_tags": [
+      "annual",
+      "salary",
+      "employee"
+     ]
+    },
+    "metadata": {
+     "domain": "data.brla.gov",
+     "license": "Public Domain"
+    },
+    "permalink": "https://data.brla.gov/d/g9vh-zeiw",
+    "link": "https://data.brla.gov/Government/City-Parish-Employee-Annual-Salaries/g9vh-zeiw",
+    "owner": {
+     "display_name": "Open Data BR"
+    }
+   }
+  ],
+  "resultSetSize": 7,
+  "timings": {
+   "serviceMillis": 65,
+   "searchMillis": [
+    5,
+    10
+   ]
+  },
+  "warnings": []
+ },
+ "ids": {
+  "results": [
+   {
+    "resource": {
+     "name": "Citywide Payroll Data (Fiscal Year)",
+     "id": "k397-673e",
+     "description": "Data is collected because of public interest in how the City’s budget is being spent on salary and overtime pay for all municipal employees. Data is input into the City's Personnel Management System (“PMS”) by the respective user Agencies. Each record represents the following statistics for every city employee: Agency, Last Name, First Name, Middle Initial, Agency Start Date, Work Location Borough",
+     "attribution": "Office of Payroll Administration (OPA)",
+     "attribution_link": null,
+     "type": "dataset",
+     "updatedAt": "2026-10-29T13:51:07.000Z",
+     "createdAt": "2015-10-31T16:15:21.000Z",
+     "data_updated_at": "2026-10-29T13:51:07.000Z",
+     "metadata_updated_at": "2026-10-29T13:47:00.000Z",
+     "columns_name": [
+      "Regular Gross Paid",
+      "Leave Status as of June 30",
+      "Last Name",
+      "Regular Hours"
+     ],
+     "columns_field_name": [
+      "regular_gross_paid",
+      "leave_status_as_of_june_30",
+      "last_name",
+      "regular_hours"
+     ],
+     "columns_datatype": [
+      "Number",
+      "Text",
+      "Text",
+      "Number"
+     ],
+     "download_count": 81070,
+     "publication_date": "2023-11-28T17:52:17.000Z",
+     "provenance": "official"
+    },
+    "classification": {
+     "categories": [],
+     "tags": [],
+     "domain_category": "City Government",
+     "domain_tags": []
+    },
+    "metadata": {
+     "domain": "data.cityofnewyork.us"
+    },
+    "permalink": "https://data.cityofnewyork.us/d/k397-673e",
+    "link": "https://data.cityofnewyork.us/City-Government/Citywide-Payroll-Data-Fiscal-Year-/k397-673e",
+    "owner": {
+     "display_name": "NYC OpenData"
+    }
+   }
+  ],
+  "resultSetSize": 1,
+  "timings": {
+   "serviceMillis": 35,
+   "searchMillis": [
+    5,
+    7
+   ]
+  },
+  "warnings": []
+ },
+ "ids_unknown": {
+  "results": [],
+  "resultSetSize": 0,
+  "timings": {
+   "serviceMillis": 34,
+   "searchMillis": [
+    5,
+    5
+   ]
+  },
+  "warnings": []
+ },
+ "unknown_domain_404": {
+  "error": "Domain not found: no-such-portal.example.org"
+ },
+ "offset_400": {
+  "error": "Sum of `offset` and `limit` cannot exceed 10000. Please use the deep scrolling API: https://socratadiscovery.docs.apiary.io/#reference/0/deep-scrolling"
+ },
+ "server_error_500": {
+  "error": "We're sorry. Something went wrong."
+ }
+}

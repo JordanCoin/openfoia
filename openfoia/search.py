@@ -10,7 +10,7 @@ There is no network code here. Each source is searched by its own
 ``openfoia.net.egress_client()``. Sources come from the records registry, so a
 newly registered adapter is searched without any change to this module.
 
-Two optional adapter hooks, read with ``getattr`` so other adapters need nothing:
+Optional adapter hooks, read with ``getattr`` so other adapters need nothing:
 
 * ``offline`` (bool): True when the adapter answers from data on this machine
   (OpenSanctions with its bulk file). It goes in ``SearchPlan.local``, not
@@ -19,6 +19,9 @@ Two optional adapter hooks, read with ``getattr`` so other adapters need nothing
 * ``match_confidence(entity)``: a real match score in 0..1 for a row. Only
   then does the row get a ``confidence`` key; no other source has one, so no
   other row gets it.
+* ``search_hosts()``: the hosts a search sends the query to, for sources
+  whose hosts depend on the user's choice (ckan portals, the socrata catalog).
+  The warning names every one, and the preview lists them under ``hosts``.
 
 Results are untrusted third-party text. :func:`clean` (an alias of
 :func:`openfoia.termsafe.safe_text`) makes a value safe to print to a
@@ -137,6 +140,11 @@ class SearchPlan:
         """Sources that will run without the user's personal key (withheld over Tor)."""
         return [s for s, a in self.adapters.items() if getattr(a, "credentials_withheld", False)]
 
+    @property
+    def hosts(self) -> dict[str, list[str]]:
+        """Source -> the hosts it sends the query to, for sources that declare them."""
+        return {s: h for s, h in ((s, search_hosts(a)) for s, a in self.adapters.items()) if h}
+
     def warning_lines(self) -> list[str]:
         """The pre-flight warning, shared by the CLI prompt and the agent tool."""
         if not self.adapters and self.local:
@@ -161,6 +169,8 @@ class SearchPlan:
                 "is asking, not what is asked. A global adversary watching both ends of "
                 "the connection can still correlate timing."
             )
+            for source, hosts in self.hosts.items():
+                lines.append(f"  {source} sends it to: {', '.join(hosts)}")
             if self.withheld:
                 lines.append(
                     "  Personal credentials withheld over Tor (these run without them): "
@@ -189,6 +199,7 @@ class SearchPlan:
             "query": self.query,
             "egress": self.egress,
             "would_contact": self.contacted,
+            "hosts": self.hosts,
             "credentials_withheld": self.withheld,
             "searched_locally": list(self.local),
             "skipped": dict(self.skipped),
@@ -226,6 +237,15 @@ class SearchReport:
             "results": self.rows,
             "notes": self.notes,
         }
+
+
+def search_hosts(adapter: Any) -> list[str]:
+    """The hosts *adapter* says a search goes to (its ``search_hosts()`` hook), or []."""
+    hook = getattr(adapter, "search_hosts", None)
+    hosts = hook() if callable(hook) else None
+    if not isinstance(hosts, list | tuple):
+        return []
+    return [clean(h) for h in hosts if isinstance(h, str) and h]
 
 
 def egress_policy(egress: str | None = None, config: Any = None) -> EgressPolicy:
