@@ -13,6 +13,7 @@ from typer.testing import CliRunner
 from openfoia.cli import _emit_table, app
 from openfoia.records import list_sources
 from openfoia.records.base import RecordEntity, SearchResult
+from openfoia.results import FIELDS
 
 
 @pytest.fixture(autouse=True)
@@ -65,10 +66,19 @@ def test_records_search_csv_to_stdout_is_only_csv(monkeypatch):
     result = CliRunner().invoke(app, ["records", "search", "Uranium", "-s", "sec", "--csv", "-"])
 
     assert result.exit_code == 0, result.output
-    assert list(csv.reader(result.stdout.splitlines())) == [
-        ["Company", "Filing", "Date", "CIK", "URL"],
-        ["Uranium Energy Corp", "10-K", "2024-10-01", "0001334933", "https://sec.gov/x"],
+    header, row = list(csv.reader(result.stdout.splitlines()))
+    # The contract's columns first, then the SEC table's own columns, as before.
+    assert header == [*FIELDS, "Company", "Filing", "Date", "CIK", "URL"]
+    assert row[len(FIELDS) :] == [
+        "Uranium Energy Corp",
+        "10-K",
+        "2024-10-01",
+        "0001334933",
+        "https://sec.gov/x",
     ]
+    by_name = dict(zip(FIELDS, row, strict=False))
+    assert by_name["source"] == "sec" and by_name["id"] == "0001334933"
+    assert by_name["query"] == "Uranium" and by_name["egress"] == "direct"
 
 
 def _one_shot_adapter(monkeypatch, source, entities):
@@ -89,7 +99,9 @@ def test_records_search_csv_no_results_overwrites_stale_file(monkeypatch, tmp_pa
     result = CliRunner().invoke(app, ["records", "search", "x", "-s", "sec", "--csv", str(out)])
 
     assert result.exit_code == 0, result.output
-    assert out.read_text().splitlines() == ["Company,Filing,Date,CIK,URL"]
+    assert out.read_text().splitlines() == [
+        ",".join([*FIELDS, "Company", "Filing", "Date", "CIK", "URL"])
+    ]
     # The empty-SEC notice and the table footer must not both print the count.
     assert result.output.count("Showing 0 of") == 1
 
