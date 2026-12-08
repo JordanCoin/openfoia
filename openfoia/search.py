@@ -10,7 +10,7 @@ There is no network code here. Each source is searched by its own
 ``openfoia.net.egress_client()``. Sources come from the records registry, so a
 newly registered adapter is searched without any change to this module.
 
-Two optional adapter hooks, read with ``getattr`` so other adapters need nothing:
+Optional adapter hooks, read with ``getattr`` so other adapters need nothing:
 
 * ``offline`` (bool): True when the adapter answers from data on this machine
   (OpenSanctions with its bulk file). It goes in ``SearchPlan.local``, not
@@ -19,6 +19,13 @@ Two optional adapter hooks, read with ``getattr`` so other adapters need nothing
 * ``match_confidence(entity)``: a real match score in 0..1 for a row. Only
   then does the row get a ``confidence`` key; no other source has one, so no
   other row gets it.
+* ``egress_label`` (str): the row's ``egress`` when OpenFOIA's own hop is
+  neither the plan's route nor local (``"loopback"``: the ``web`` source with
+  SearXNG on this machine, which then sends the query on by its own route).
+* ``search_notice`` (str): a line for the warning, saying what this source
+  receives and who sees it.
+* ``raw_response["partial_failure"]`` (str): the source answered, but part of
+  it did not (SearXNG engines that failed); kept as the ``ok`` status's reason.
 
 Results are untrusted third-party text. :func:`clean` (an alias of
 :func:`openfoia.termsafe.safe_text`) makes a value safe to print to a
@@ -404,8 +411,11 @@ async def run_search(
             status.reason = _short(failure or "failed")
             continue
         kept = []
+        label = getattr(searched[source], "egress_label", None)
         for entity in list(result.entities)[:limit]:
             egress = "local" if source in plan.local else plan.egress
+            if isinstance(label, str) and label:
+                egress = label
             row = _row(entity, source, egress, retrieved_at, searched[source])
             row_date = _row_date(row["date"])
             if since_date and row_date and row_date < since_date:
@@ -419,6 +429,9 @@ async def run_search(
             continue
         status.total = result.total_results
         status.status = OK if kept else NO_RESULTS
+        partial = (result.raw_response or {}).get("partial_failure")
+        if isinstance(partial, str) and partial:
+            status.reason = _short(partial)  # answered, but not every part of it did
         if not kept and status.older_than_since:
             status.reason = f"{status.older_than_since} result(s) older than --since"
         elif not kept:

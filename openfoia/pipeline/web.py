@@ -9,6 +9,7 @@ from __future__ import annotations
 import contextlib
 import hashlib
 import re
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from html import escape
@@ -16,6 +17,8 @@ from html.parser import HTMLParser
 from pathlib import Path
 from typing import Any
 from uuid import uuid4
+
+import httpx
 
 from ..net import EgressMode, EgressPolicy, egress_client
 
@@ -56,6 +59,7 @@ class WebFetchResult:
     fetched_at: str
     content_length: int
     used_tor: bool
+    final_url: str | None = None  # where redirects ended (fetch_url_checked only)
 
 
 @dataclass
@@ -467,6 +471,74 @@ async def fetch_url(
         fetched_at=fetched_at,
         content_length=len(raw_html),
         used_tor=policy.is_tor,
+    )
+
+
+async def fetch_url_checked(
+    url: str,
+    *,
+    egress: EgressPolicy,
+    check_url: Callable[[str], Any],
+    max_bytes: int,
+    allowed_types: tuple[str, ...] = ("text/html", "application/xhtml+xml"),
+    max_redirects: int = 5,
+) -> WebFetchResult:
+    """:func:`fetch_url` for a URL that came from someone else (a web search result).
+
+    *check_url* is called with every URL before it is requested, the first one
+    and each redirect hop (an httpx request hook), and must raise ValueError to
+    refuse it: a page cannot redirect the fetch somewhere its own URL would not
+    have been allowed. The body is read in chunks and refused past *max_bytes*,
+    and its Content-Type must be one of *allowed_types*. Same egress route as
+    every other request (egress_client). The caller adds any connection pin
+    (records.base.public_only_connections) around this call.
+    """
+    policy = egress
+
+    async def _check(request: httpx.Request) -> None:
+        check_url(str(request.url))
+
+    async with (
+        egress_client(
+            policy,
+            timeout=30.0,
+            follow_redirects=True,
+            max_redirects=max_redirects,
+            event_hooks={"request": [_check]},
+        ) as client,
+        client.stream("GET", url) as response,
+    ):
+        response.raise_for_status()
+        ctype = response.headers.get("content-type", "").split(";")[0].strip().lower()
+        if ctype not in allowed_types:
+            raise ValueError(
+                f"Not a web page ({ctype or 'no content type'}); only "
+                f"{', '.join(allowed_types)} is fetched this way."
+            )
+        body = bytearray()
+        async for chunk in response.aiter_bytes():
+            body += chunk
+            if len(body) > max_bytes:
+                raise ValueError(f"Refusing a page over {max_bytes // (1024 * 1024)} MB.")
+        encoding = response.charset_encoding or "utf-8"
+        final_url = str(response.url)
+    try:
+        raw_html = bytes(body).decode(encoding, "replace")
+    except LookupError:  # an unknown charset name from the page
+        raw_html = bytes(body).decode("utf-8", "replace")
+    if ctype == "text/plain":
+        text, title = raw_html, ""
+    else:
+        text, title = _extract_content(_strip_trackers(raw_html))
+    return WebFetchResult(
+        url=url,
+        title=title or url,
+        text=text,
+        raw_html=raw_html,
+        fetched_at=datetime.now(UTC).isoformat(),
+        content_length=len(body),
+        used_tor=policy.is_tor,
+        final_url=final_url,
     )
 
 

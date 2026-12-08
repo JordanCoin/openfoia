@@ -5813,6 +5813,8 @@ def _records_search_all(
         notice = getattr(adapters["opensanctions"], "search_notice", None)
         if notice and getattr(adapters["opensanctions"], "has_key", False):
             say(f"Note: OpenSanctions {notice}")
+    if "web" in sources and not adapters["web"].unavailable_reason():
+        say(f"Note: web {adapters['web'].search_notice}")
 
     async def one(source: str):
         for key, owners in _FILTER_SOURCES.items():
@@ -5887,7 +5889,7 @@ def records_search(
         help=(
             "Data source (opencorporates, sec, muckrock, documentcloud, usaspending, "
             "nonprofits, govinfo, fec, regulations, federalregister, cia, nara, courtlistener, "
-            "opensanctions, aleph, companieshouse)"
+            "opensanctions, aleph, companieshouse, web)"
         ),
     ),
     jurisdiction: str | None = typer.Option(
@@ -5980,6 +5982,9 @@ def records_search(
                         (key: OPENFOIA_ALEPH_API_KEY; OCCRP account, journalism only)
       companieshouse  - UK companies, directors, owners (PSC), filing history
                         (key: OPENFOIA_COMPANIES_HOUSE_API_KEY; 600 requests / 5 min)
+      web             - General web search through a SearXNG instance you choose
+                        (OPENFOIA_SEARXNG_URL; no default: its operator sees every
+                        query; see docs/GUIDE.md, 'Web search')
 
     Examples:
         openfoia records search "Acme Corp" --source opencorporates
@@ -5998,6 +6003,7 @@ def records_search(
         openfoia records search "Ivar Testerov" -s opensanctions
         openfoia records search "Acme Holdings" -s aleph -t company -j gb
         openfoia records search "Jane Smith" -s companieshouse -t officer
+        openfoia records search "Acme Holdings bribery" -s web
     """
     from .config import load_config  # lazy: startup time
     from .records import list_sources  # lazy: startup time
@@ -6057,11 +6063,19 @@ def records_search(
         _opensanctions_usable_or_exit(adapter)  # exits before anything is sent
     if source in _PERSONAL_KEY_SOURCES:
         _personal_key_or_exit(adapter)
+    if source == "web":
+        _web_usable_or_exit(adapter)  # no instance, .onion without Tor...: nothing is sent
     if offline:
         _echo(
             f"Searching {source} on this machine ({adapter.local_notice}); nothing is sent.",
             err=True,
         )
+    elif source == "web":
+        _echo(
+            f"Sending {query!r} to {adapter.instance.host} ({_route_note(policy, adapter)}).",
+            err=True,
+        )
+        _echo(f"Note: web {adapter.search_notice}", err=True)
     elif source == "federalregister":
         # The filters are sent too, and a docket id says as much as a query.
         sent = ([repr(query)] if query else []) + [
@@ -6316,6 +6330,39 @@ def _print_search_result(
                 "and were dropped here.[/dim]"
             )
         rprint(f"\n[dim]Fetch and store a record: openfoia records fetch <ID> -s {source}[/dim]")
+
+    elif source == "web":
+        if csv_path:
+            table = Table()
+            for column in ("Title", "URL", "Engines", "Date", "Snippet"):
+                table.add_column(column)
+            for e in entities:
+                x = e.extra_data
+                _row(
+                    table,
+                    e.name,
+                    e.source_url or "-",
+                    ", ".join(x.get("engines") or []) or "-",
+                    x.get("date") or "-",
+                    x.get("snippet") or "-",
+                )
+            _emit_table(table, csv_path)
+        else:
+            # A list, not a table: each URL stays on one line, whole, to copy into
+            # `records fetch`. Upstream text, so cleaned and never read as markup.
+            for e in entities:
+                x = e.extra_data
+                engines = ", ".join(x.get("engines") or []) or "-"
+                _echo(f"\n{e.name}\n  {e.source_url}\n  {x.get('date') or '-'} | {engines}")
+                if x.get("snippet"):
+                    _echo(f"  {x['snippet']}")
+        partial = (result.raw_response or {}).get("partial_failure")
+        if partial:
+            rprint(f"[yellow]{_safe(partial)}: results may be incomplete.[/yellow]")
+        rprint(
+            "\n[dim]Result URLs come from strangers' pages and are never opened for you. To "
+            "store one page's text: openfoia records fetch <URL> -s web[/dim]"
+        )
 
     elif source == "usaspending":
         table = Table(expand=True)
@@ -6650,6 +6697,8 @@ def _ids_from_results(path: Path, source: str) -> list[str]:
             other += 1
             continue
         ident = item.get("id") or next(iter((item.get("identifiers") or {}).values()), None)
+        if not ident and source == "web":  # a web result's only identifier is its URL
+            ident = item.get("url") or item.get("source_url")
         if ident:
             ids.append(str(ident))
     if other:
@@ -6785,6 +6834,7 @@ def records_fetch(
         openfoia records fetch 2026-21024 -s federalregister
         openfoia records fetch 4214664 rd:2974081 -s courtlistener
         openfoia records fetch NK-a1b2c3 -s opensanctions
+        openfoia records fetch https://example.org/report.html -s web
     """
     if (list_objects or objects) and source != "nara":
         rprint("[red]--list-objects and --objects are only supported with --source nara.[/red]")
@@ -6822,6 +6872,9 @@ def records_fetch(
     if source == "cia":
         for doc_id in ids:
             _records_fetch_cia(doc_id)
+        return
+    if source == "web":
+        _records_fetch_web(ids, refresh=refresh)
         return
     if source == "federalregister":
         from .records.federal_register import normalize_document_number  # lazy: startup time
@@ -7137,6 +7190,13 @@ def _personal_key_or_exit(adapter) -> None:
         raise typer.Exit(1)
 
 
+def _web_usable_or_exit(adapter) -> None:
+    """Stop before anything is sent when the web source cannot be used on this route."""
+    if adapter.unavailable_reason():
+        rprint(f"[red]{_safe(adapter.unavailable_message())}[/red]")
+        raise typer.Exit(1)
+
+
 def _nara_key_or_exit(adapter) -> None:
     from .records.nara import NO_KEY_MESSAGE, TOR_KEY_MESSAGE  # lazy: startup time
 
@@ -7177,7 +7237,86 @@ def _route_note(policy: EgressPolicy, *adapters: Any) -> str:
     note = "via Tor, real IP hidden" if policy.is_tor else "direct, real IP"
     if any(getattr(a, "credentials_withheld", False) for a in adapters):
         note += ", credentials withheld"
+    for adapter in adapters:
+        caveat = getattr(adapter, "route_caveat", None)
+        if isinstance(caveat, str) and caveat:
+            note += f"; {caveat}"
     return note
+
+
+def _records_fetch_web(ids: list[str], *, refresh: bool) -> None:
+    """Fetch web pages the user named (web search result URLs) and store their text.
+
+    Every URL, and every redirect hop, must be http(s) to a public host (never
+    this machine or the local network; .onion only over Tor), through the
+    configured route. The text goes into the database; the page is never
+    rendered, and the HTML is not kept.
+    """
+    from urllib.parse import urlsplit  # lazy: startup time
+
+    from .cases import active_case_id_in_db  # lazy: startup time
+    from .db import get_db_path, get_session  # lazy: startup time
+    from .records.searxng import check_result_url, pull_page, request_number  # lazy
+
+    policy = _records_policy_or_exit()
+    try:
+        urls = list(dict.fromkeys(check_result_url(i, policy) for i in ids))
+    except ValueError as e:
+        rprint(f"[red]{_safe(e)}[/red]")
+        raise typer.Exit(2) from None
+    hosts = sorted({urlsplit(u).hostname or "?" for u in urls})
+    _echo(
+        f"Fetching {len(urls)} page(s) from {', '.join(hosts)} ({_route_note(policy)}).", err=True
+    )
+    seen = "a Tor exit address, not yours" if policy.is_tor else "your real IP address"
+    typer.echo(
+        f"Note: each site sees the request and {seen}. Redirects are followed only to public "
+        "web addresses. Only the page's text is stored, in the database; nothing on it is "
+        "loaded or run.",
+        err=True,
+    )
+
+    case_id = active_case_id_in_db()
+    numbers = {u: request_number(u) for u in urls}
+    stored: set[str] = set()
+    if get_db_path().exists():
+        with get_session() as session:
+            rows = session.query(RequestModel).filter(
+                RequestModel.request_number.in_(list(numbers.values()))
+            )
+            for req in rows:
+                if case_id and req.case_id is None:
+                    req.case_id = case_id
+                stored.add(req.request_number)
+
+    fetched, skipped, failed = [], [], []
+    for url in urls:
+        if numbers[url] in stored and not refresh:
+            skipped.append(url)
+            _echo(f"  {url}  already stored (--refresh to re-fetch)")
+            continue
+        try:
+            doc_id, text = asyncio.run(pull_page(url, policy, case_id=case_id))
+        except Exception as e:
+            failed.append(url)
+            _echo(f"  {url}  failed: {e}")
+            continue
+        if not doc_id or not text:
+            failed.append(url)
+            _echo(f"  {url}  no text on the page")
+            continue
+        fetched.append(doc_id)
+        _echo(f"  {url}  saved {doc_id[:8]} ({len(text):,} characters)")
+
+    rprint(
+        f"\nFetched {len(fetched)}, skipped {len(skipped)} already stored, failed {len(failed)}."
+    )
+    if case_id and (fetched or skipped):
+        rprint("  [dim]Attached to the active case.[/dim]")
+    if len(fetched) == 1:
+        rprint(f"[dim]Extract entities: openfoia analyze extract {fetched[0]}[/dim]")
+    if failed:
+        raise typer.Exit(1 if not fetched and not skipped else 2)
 
 
 def _records_fetch_cia(identifier: str) -> None:

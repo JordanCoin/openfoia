@@ -1,0 +1,78 @@
+{
+  "_comment": "Answers for tests/test_records_web.py. limiter_429 and security_check_html are real public-instance answers seen 2026-12-08 (the page trimmed: style and script removed). forbidden_403 is the standard Werkzeug 403 page that SearXNG's flask.abort(403) renders when format=json is off; not seen live (the limiter answered first). No public instance returned JSON that day: search_ok follows SearXNG's own get_json_response (searx/webutils.py) and MainResult fields (searx/result_types), not a captured answer.",
+  "limiter_429": {
+    "status": 429,
+    "content_type": "text/html; charset=utf-8",
+    "body": "Too Many Requests"
+  },
+  "security_check_html": {
+    "status": 200,
+    "content_type": "text/html",
+    "body": "<!doctype html>\n<html lang=\"en\">\n   <head>\n      <title>Security check - Substation</title>\n      <meta charset=\"UTF-8\" />\n      <meta content=\"width=device-width, initial-scale=1.0\" name=\"viewport\" />\n      <meta content=\"dark\" name=\"color-scheme\" />\n      <style>/* trimmed */</style>\n   </head>\n   <body>\n      <div class=\"container\">\n         <div class=\"title\">\n            <h1 class=\"title-text\">Security check</h1>\n         </div>\n         <div>\n            <div>\n               <p id=\"description\">\n                  This page requires JavaScript to be enabled.\n               </p>\n            </div>\n            <br />\n            <div>\n               <small>Substation, a project from INETOL</small>\n            </div>\n         </div>\n      </div>\n      <script>/* trimmed */</script>\n   </body>\n</html>\n"
+  },
+  "forbidden_403": {
+    "status": 403,
+    "content_type": "text/html; charset=utf-8",
+    "body": "<!doctype html>\n<html lang=en>\n<title>403 Forbidden</title>\n<h1>Forbidden</h1>\n<p>You don&#39;t have the permission to access the requested resource. It is either read-protected or not readable by the server.</p>\n"
+  },
+  "search_ok": {
+    "query": "acme holdings",
+    "results": [
+      {
+        "url": "https://www.example.org/news/acme-holdings-contract",
+        "template": "default.html",
+        "engine": "duckduckgo",
+        "parsed_url": ["https", "www.example.org", "/news/acme-holdings-contract", "", "", ""],
+        "title": "Acme Holdings wins port contract",
+        "content": "Acme Holdings Ltd was awarded the harbour dredging contract in March.",
+        "img_src": "",
+        "iframe_src": "",
+        "audio_src": "",
+        "thumbnail": "",
+        "publishedDate": "2025-03-14T00:00:00",
+        "pubdate": "2025-03-14 00:00:00",
+        "length": null,
+        "views": "",
+        "author": "",
+        "metadata": "",
+        "priority": "",
+        "engines": ["duckduckgo", "brave"],
+        "open_group": false,
+        "close_group": false,
+        "positions": [1, 2],
+        "score": 3.0,
+        "category": "general"
+      },
+      {
+        "url": "https://registry.example.gov/company/0123",
+        "template": "default.html",
+        "engine": "brave",
+        "parsed_url": ["https", "registry.example.gov", "/company/0123", "", "", ""],
+        "title": "ACME HOLDINGS LIMITED - company record",
+        "content": "Registered office, officers and filing history.",
+        "img_src": "",
+        "iframe_src": "",
+        "audio_src": "",
+        "thumbnail": "",
+        "publishedDate": null,
+        "pubdate": "",
+        "length": null,
+        "views": "",
+        "author": "",
+        "metadata": "",
+        "priority": "",
+        "engines": ["brave"],
+        "open_group": false,
+        "close_group": false,
+        "positions": [3],
+        "score": 0.33,
+        "category": "general"
+      }
+    ],
+    "answers": [],
+    "corrections": [],
+    "infoboxes": [],
+    "suggestions": ["acme holdings ltd"],
+    "unresponsive_engines": []
+  }
+}

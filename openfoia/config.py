@@ -279,6 +279,14 @@ class RecordsConfig:
 
     # One api.data.gov key for fec, govinfo and regulations. None = shared DEMO_KEY.
     api_data_gov_key: str | None = None
+    # The SearXNG instance the `web` source sends queries to. None: the source is
+    # skipped. Never defaulted to a public instance: whoever runs it sees every
+    # query. Env OPENFOIA_SEARXNG_URL. See openfoia/records/searxng.py.
+    searxng_url: str | None = None
+    # The user's statement that their own SearXNG on this machine sends its
+    # outgoing requests through Tor. Needed before a local instance is used in
+    # Tor mode; OpenFOIA cannot check it. Env OPENFOIA_SEARXNG_USES_TOR.
+    searxng_uses_tor: bool = False
 
 
 @dataclass
@@ -447,6 +455,9 @@ def _merge_config(config: OpenFOIAConfig, data: dict[str, Any]) -> OpenFOIAConfi
         config.records.api_data_gov_key = rec.get("api_data_gov_key") or rec.get(
             "_api_data_gov_key"
         )
+        url = rec.get("searxng_url")
+        config.records.searxng_url = (url.strip() or None) if isinstance(url, str) else None
+        config.records.searxng_uses_tor = rec.get("searxng_uses_tor") is True
 
     return config
 
@@ -545,6 +556,10 @@ def _apply_env_overrides(config: OpenFOIAConfig, prefix: str) -> OpenFOIAConfig:
     # Records
     if v := os.environ.get(f"{prefix}API_DATA_GOV_KEY"):
         config.records.api_data_gov_key = v
+    if v := os.environ.get(f"{prefix}SEARXNG_URL"):
+        config.records.searxng_url = v.strip() or None
+    if v := os.environ.get(f"{prefix}SEARXNG_USES_TOR"):
+        config.records.searxng_uses_tor = v.strip().lower() in ("1", "true", "yes", "on")
 
     return config
 
@@ -628,6 +643,11 @@ def save_config(config: OpenFOIAConfig, config_path: Path | str | None = None) -
             "tor_port": config.network.tor_port,
             "isolate_streams": config.network.isolate_streams,
             "max_attempts": config.network.max_attempts,
+        },
+        # Not secrets. The api.data.gov key is left out, like every other key.
+        "records": {
+            "searxng_url": config.records.searxng_url,
+            "searxng_uses_tor": config.records.searxng_uses_tor,
         },
     }
 
