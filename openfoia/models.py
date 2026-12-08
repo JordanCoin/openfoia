@@ -198,6 +198,16 @@ class Agency(Base):
     typical_response_days: Mapped[int | None] = mapped_column(Integer, nullable=True)
     fee_waiver_criteria: Mapped[str | None] = mapped_column(Text, nullable=True)
 
+    # From the FOIA.gov agency directory (`openfoia agency sync`, migration 010):
+    # its component id, the parent agency, and the median days to answer simple
+    # and complex requests in the annual report for stats_year.
+    foiagov_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
+    parent_agency: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    median_days_simple: Mapped[float | None] = mapped_column(Float, nullable=True)
+    median_days_complex: Mapped[float | None] = mapped_column(Float, nullable=True)
+    stats_year: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    directory_synced_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
     # Stats (updated over time)
     avg_response_days: Mapped[float | None] = mapped_column(Float, nullable=True)
     denial_rate: Mapped[float | None] = mapped_column(Float, nullable=True)

@@ -10,6 +10,25 @@ exhaustive lists.
 
 ## [Unreleased]
 
+### Added
+
+- `openfoia agency sync` fills the agency list from the FOIA.gov directory
+  (Department of Justice): every active federal FOIA office, about 400
+  components, with its FOIA email, fax, mailing address and portal, and the
+  median days it took to answer simple and complex requests in its latest
+  annual report, which `agency info` now shows. It asks first, downloads the
+  whole directory (about 13 requests; no search terms are sent) and works
+  offline afterwards. Contact details already stored are kept; where FOIA.gov
+  differs the sync lists the difference, and `--overwrite` replaces them.
+  Components sharing an abbreviation (22 are "OIG") are kept apart and named
+  with their agency. A personal api.data.gov key is used directly and never
+  over Tor, where the shared `DEMO_KEY` is sent instead.
+
+### Changed
+
+- Tests compare the database revision with the newest migration instead of a
+  hard-coded number (`openfoia.db.schema_head()`).
+
 ## [5.1.0] - 2026-11-19
 
 This release makes OpenFOIA more useful outside the United States and closes

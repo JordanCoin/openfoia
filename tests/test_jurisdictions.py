@@ -10,6 +10,7 @@ import pytest
 from typer.testing import CliRunner
 
 from openfoia.cli import app
+from openfoia.db import schema_head
 from openfoia.jurisdictions import _DIR, BODY_TYPES, get, load_all, search
 
 runner = CliRunner()
@@ -134,7 +135,7 @@ def test_agency_add_list_info_and_migration_head(data_dir):
 
     _ok(runner.invoke(app, ["init"]))
     version = "select version_num from alembic_version"
-    assert sqlite3.connect(dbmod.get_db_path()).execute(version).fetchall() == [("009",)]
+    assert sqlite3.connect(dbmod.get_db_path()).execute(version).fetchall() == [(schema_head(),)]
 
     out = _ok(
         runner.invoke(

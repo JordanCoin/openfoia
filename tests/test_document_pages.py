@@ -11,6 +11,7 @@ import pytest
 from typer.testing import CliRunner
 
 from openfoia import doctext
+from openfoia.db import schema_head
 
 runner = CliRunner()
 
@@ -181,7 +182,7 @@ def test_migrations_reach_head_fresh_and_from_001(tmp_path, monkeypatch):
     monkeypatch.setenv("OPENFOIA_DATA_DIR", str(tmp_path / "fresh"))
     dbmod.init_db(seed=False)
     version = "select version_num from alembic_version"
-    assert sqlite3.connect(dbmod.get_db_path()).execute(version).fetchall() == [("009",)]
+    assert sqlite3.connect(dbmod.get_db_path()).execute(version).fetchall() == [(schema_head(),)]
 
     monkeypatch.setenv("OPENFOIA_DATA_DIR", str(tmp_path / "old"))
     cfg = dbmod._alembic_config()
@@ -190,7 +191,7 @@ def test_migrations_reach_head_fresh_and_from_001(tmp_path, monkeypatch):
     monkeypatch.setattr(dbmod, "_schema_checked", False)
     with dbmod.get_session() as s:
         s.connection().exec_driver_sql("select count(*) from document_pages").scalar()
-    assert sqlite3.connect(dbmod.get_db_path()).execute(version).fetchall() == [("009",)]
+    assert sqlite3.connect(dbmod.get_db_path()).execute(version).fetchall() == [(schema_head(),)]
 
 
 # --- grep: FTS5 and the LIKE fallback --------------------------------------
