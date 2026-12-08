@@ -38,7 +38,7 @@ In this order. In JSON an empty value is `null`; in CSV it is an empty cell.
 | 8 | `type` | The record's type as OpenFOIA normalised it (`DOCUMENT`, `ORGANIZATION`, `PERSON`...). | Not known. Always empty for crossref. |
 | 9 | `query` | The search term this machine sent to the source (or looked up locally). For crossref, the subject name that was checked. | The search used only filters (`--docket`, `--ancestor`). Filters are not recorded here. |
 | 10 | `retrieved_at` | When this machine finished receiving the source's answer, in UTC: `YYYY-MM-DDTHH:MM:SSZ`. See below. | Never. |
-| 11 | `egress` | How the request travelled: `tor`, `direct` or `local`. See below. | Never. |
+| 11 | `egress` | How the request travelled: `tor`, `direct`, `local` or `loopback`. See below. | Never. |
 | 12 | `credentials` | `personal`: your own API key or token went with the request, and it identifies you to that provider whatever the route. `withheld`: you have one, but it was not sent because the route is Tor. `none`: no personal key was sent (a shared demo key may have been). | Not recorded. Always empty for crossref. |
 | 13 | `confidence` | A match score from 0 to 1, only when the source gives a real one (today: OpenSanctions; offline screening gives 1.0 for a whole-name match and 0.8 for an alias). | Every other source. OpenFOIA never invents a score. |
 
@@ -62,6 +62,11 @@ Some outputs add fields after these thirteen, never before or between them:
   source (and every network in between) could see.
 - `local`: the answer came from data on this machine (for example the
   OpenSanctions bulk file, or ICIJ files in crossref). Nothing was sent.
+- `loopback`: the request went to a service on this machine, the `web`
+  source's own SearXNG, which then sent the query to the search engines by
+  whatever route it is configured with. OpenFOIA cannot see or check that
+  route: it is `tor` only if you set SearXNG up to use Tor (see
+  [GUIDE.md](GUIDE.md), "Web search").
 
 It records the route OpenFOIA used for the request. It does not prove what a
 network in between did; see [THREAT_MODEL.md](THREAT_MODEL.md).

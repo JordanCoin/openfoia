@@ -42,8 +42,10 @@ in step.
     clock, in UTC (``YYYY-MM-DDTHH:MM:SSZ``).
 ``egress``
     How the request travelled: ``tor`` (through the Tor proxy), ``direct``
-    (from this machine's own IP address) or ``local`` (answered from data on
-    this machine; nothing was sent).
+    (from this machine's own IP address), ``local`` (answered from data on
+    this machine; nothing was sent) or ``loopback`` (sent to a service on this
+    machine, the ``web`` source's own SearXNG, which then sent the query on by
+    whatever route it is configured with; OpenFOIA cannot see that route).
 ``credentials``
     ``personal`` (the user's own API key or token went with the request),
     ``withheld`` (the user has one, but it was not sent because the route is
@@ -86,7 +88,7 @@ FIELDS: tuple[str, ...] = (
     "confidence",
 )
 
-EGRESS_VALUES = ("tor", "direct", "local")
+EGRESS_VALUES = ("tor", "direct", "local", "loopback")
 CREDENTIAL_VALUES = ("personal", "withheld", "none")
 SNIPPET_MAX = 200
 

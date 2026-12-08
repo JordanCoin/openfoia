@@ -121,6 +121,8 @@ OpenFOIA is local-first, but certain features make network requests:
 | `openfoia ingest` (web fetch/archive) | The URL's host | The URL you are fetching. Without `--tor`, from your real IP; the exit node also sees it when `--tor` is used |
 | `openfoia search`, `openfoia records search` | The public-records sources searched (DocumentCloud, MuckRock, SEC EDGAR, OpenCorporates, USAspending, NARA and the others in the records registry) | Your search query, from your real IP unless Tor is used (`--egress tor` or `network.tor`). Sources that need your own key (NARA, CourtListener, OCCRP Aleph, UK Companies House) also receive it, which ties the query to your account with that provider whatever the route. `openfoia search` lists the sources and asks first; with Tor it fails closed and does not send personal API keys, so those sources are skipped |
 | `openfoia crossref` | MuckRock, OpenCorporates, SEC EDGAR, DocumentCloud, OpenSanctions, USASpending, and other configured record sources | **The names of the people and organizations you are investigating** (the subject names extracted from your documents), from your real IP unless `--tor` is used. CLI warns and asks you to confirm before this happens; `--sources icij,opensanctions-local` stays fully offline. The OpenSanctions API is contacted only with a personal key (never over Tor); without one it is listed as not contacted and reported as errored, not as clean |
+| Web search (`-s web` in `openfoia search` and `records search`; only with an instance you set) | The SearXNG instance in `OPENFOIA_SEARXNG_URL` / `records.searxng_url`, and through it the search engines it uses (Google, Bing and others) | Your query. The instance operator sees it with your IP address (direct) or a Tor exit's (Tor), and can keep both. The engines see the query from the instance's address, not yours. A SearXNG on this machine contacts the engines itself: from your IP address unless SearXNG is set to use Tor, whatever OpenFOIA's route. See "Web search (SearXNG)" below. There is no default instance; without one nothing is sent |
+| `openfoia records fetch <URL> -s web` (explicit) | The web site in the URL, and the sites it redirects to | The URL, from your IP address or a Tor exit's. Only public web addresses are fetched; the page's text is stored in the database |
 | `ckan` source in `openfoia search`, `records search` and `records fetch` | Each CKAN portal you chose (`records.ckan_portals` or `--portal`; default data.humdata.org, open.africa and ckan.publishing.service.gov.uk), and nobody else | Your search query to **every** chosen portal, each run by a different government or organization, from your real IP unless Tor is used; each operator can log it. A fetch sends the dataset's name to the one portal that holds it. No key or account, so nothing else identifies you. The warning names every host first. File links in the record are not opened |
 | `socrata` source in `openfoia search`, `records search` and `records fetch` | api.us.socrata.com (or api.eu.socrata.com), Socrata's catalog, run by Tyler Technologies | Your search query, and the portals you limited it to, from your real IP unless Tor is used. A fetch sends the dataset id. One company sees every Socrata query, whichever state or city portal holds the data; the portals themselves receive nothing. No key or account |
 | OpenSanctions in `openfoia search`, `records search` and `records fetch` | Nobody when the bulk file has been downloaded; otherwise api.opensanctions.org | With the bulk file on disk nothing is sent: it is not listed as contacted and needs no confirmation. Without it, the name (in a POST body, which OpenSanctions says it does not log; GET URLs are kept 90 days) and your personal API key, which identifies your account; not used over Tor. Each name screened uses one credit on that account |
@@ -241,6 +243,77 @@ subject names or the request still arrive at the destination either way.
    the name;
    in Tor mode nothing is resolved locally and the Tor exit's policy is what
    refuses private addresses.
+
+## Web search (SearXNG)
+
+The `web` source sends a query to one SearXNG instance, which asks search
+engines and returns their results. OpenFOIA never picks the instance: with
+none set, the source is skipped and nothing is sent.
+
+Who sees what:
+
+- **The instance operator sees every query**, with the address it came from:
+  your IP address in direct mode, a Tor exit's in Tor mode, nothing outside
+  Tor for a `.onion` instance. It can log the query, the time, and tie
+  queries together (same Tor circuit within one search, same timing, same
+  topic). OpenFOIA sends the query in a POST body rather than the URL, which
+  keeps it out of ordinary access logs that record URLs; an operator who
+  wants it can still keep it. Use an instance you run, or one run by someone
+  you trust.
+- **The search engines** (Google, Bing, DuckDuckGo and the rest the instance
+  uses) see the query and the instance's address. They do not see yours,
+  unless the instance is on your own machine or network and sends its
+  requests directly: then they see your IP address (or your network's).
+- **Your ISP and the network** see, in direct mode, that you connect to the
+  instance (its address, and its name through DNS and TLS). Over `https://`
+  they do not see the query. Plain `http://` is accepted only for an instance
+  on this machine, your local network or a `.onion`; on your local network
+  anyone on that network can read the query.
+- **In Tor mode** the instance sees a Tor exit address (or, for a `.onion`,
+  the connection never leaves Tor). A `.onion` instance is refused in direct
+  mode, since resolving the name locally would leak it to your DNS resolver.
+  An instance on your local network is refused in Tor mode, since Tor cannot
+  reach it and connecting directly would bypass Tor.
+
+**SearXNG on this machine and Tor: OpenFOIA's Tor route protects nothing.**
+A local SearXNG makes the requests to the engines itself. If it is not set to
+send them through Tor (SearXNG's `outgoing: proxies`), the engines see every
+query from your real IP address, with Tor mode on in OpenFOIA. So in Tor mode
+OpenFOIA refuses a local instance until you set `OPENFOIA_SEARXNG_USES_TOR=1`
+(or `records.searxng_uses_tor`) to say SearXNG itself uses Tor. OpenFOIA
+cannot check that statement. When it is set, OpenFOIA connects to SearXNG
+over loopback, directly (Tor cannot reach your machine's own addresses), with
+no proxy from the environment, and only to addresses the name resolves to on
+this machine. The warning repeats this before every search, and result rows
+say `"egress": "loopback"`, not `tor`. Many engines refuse Tor exits or show
+SearXNG a CAPTCHA; those engines are listed as not answering.
+
+Results and their URLs are untrusted. Titles and snippets are cleaned of
+terminal escapes and bidi overrides; only `http`/`https` URLs are kept,
+without user names, and a non-ASCII host is shown in its `xn--` form, which
+makes a look-alike domain visible but does not tell you a site is genuine.
+No result URL is opened automatically, by the CLI, the agent tool or the MCP
+server. `records fetch <URL> -s web` fetches one when you ask: the site and
+every site it redirects to sees the request (from your IP address or a Tor
+exit's) and can log it. It refuses URLs on this machine or your local network
+and every redirect to one; in direct mode the connection goes only to the
+public addresses checked (as for downloads, Known Limitation 9, with the same
+gaps: an `HTTPS_PROXY` from the environment resolves names itself, and in Tor
+mode the exit's policy is what refuses private addresses). Only the page's
+text is stored, in the database; the HTML is not kept and the page is never
+displayed. The text is whatever the page said: treat it as you would any
+document from a stranger.
+
+What this does not protect:
+
+- The query itself. Every search reaches the operator and the engines, and a
+  distinctive query (a person's name, a contract number) identifies the
+  investigation to whoever reads it, whatever the route.
+- A SearXNG that is not what it claims. A hostile operator can log, alter or
+  invent results, or point you at pages built to be fetched. OpenFOIA cannot
+  tell.
+- Correlation by a global adversary watching both ends of Tor, as everywhere
+  else in OpenFOIA.
 
 ## Semantic search embeddings
 

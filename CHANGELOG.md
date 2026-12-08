@@ -12,6 +12,30 @@ exhaustive lists.
 
 ### Added
 
+- A `web` source: general web search through a SearXNG instance you choose
+  (`OPENFOIA_SEARXNG_URL`, or `"records": {"searxng_url": ...}` in
+  config.json). It works in `openfoia search`, `records search -s web`, the
+  agent's `search_records` tool and the MCP server's `openfoia_search`, with
+  the same warning, consent and Tor gates. There is no default instance,
+  because whoever runs it sees every query; without one, `web` is skipped and
+  nothing is sent. The warning names the instance and says who sees what. In
+  Tor mode an instance on the internet is reached through Tor and a `.onion`
+  inside Tor; a `.onion` is refused in direct mode. A SearXNG on your own
+  machine contacts the engines itself, so OpenFOIA's Tor route does not
+  cover it: in Tor mode it is refused until you set
+  `OPENFOIA_SEARXNG_USES_TOR=1` to say SearXNG uses Tor (OpenFOIA cannot
+  check this), and its rows say `"egress": "loopback"`. Rate limits, bot
+  checks, JSON turned off, redirects and failed engines are reported as
+  errors, never as "no results". Public instances mostly refuse scripts: on
+  2026-12-08 six of six tried refused OpenFOIA, so docs/GUIDE.md ("Web
+  search") shows how to run your own. Only the error answers were seen live;
+  the JSON answer, Tor and `.onion` paths are tested against mocks.
+- `openfoia records fetch <URL> -s web` stores the text of one web page you
+  choose (a search result) in the database and the active case. It never
+  fetches anything on this machine or your local network, checks every
+  redirect the same way, refuses `.onion` outside Tor, accepts only HTML or
+  text up to 10 MB, and keeps only the text: the page is never displayed.
+  Search results are never fetched automatically.
 - One set of fields for every search result, so any result can be cited and
   traced to its source, when it was received and the network route it took.
   `openfoia search` (`--json`, `--csv`), `records search` (`--json`,

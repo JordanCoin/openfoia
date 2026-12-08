@@ -21,6 +21,13 @@ Optional adapter hooks, read with ``getattr`` so other adapters need nothing:
 * ``search_hosts()``: the hosts a search sends the query to, for sources
   whose hosts depend on the user's choice (ckan portals, the socrata catalog).
   The warning names every one, and the preview lists them under ``hosts``.
+* ``egress_label`` (str): the row's ``egress`` when OpenFOIA's own hop is
+  neither the plan's route nor local (``"loopback"``: the ``web`` source with
+  SearXNG on this machine, which then sends the query on by its own route).
+* ``search_notice`` (str): a line for the warning, saying what this source
+  receives and who sees it.
+* ``raw_response["partial_failure"]`` (str): the source answered, but part of
+  it did not (SearXNG engines that failed); kept as the ``ok`` status's reason.
 
 Rows are built by :func:`openfoia.results.entity_row`, the one row shape shared
 by every search output (see ``docs/SEARCH_RESULTS.md``).
@@ -394,12 +401,16 @@ async def run_search(
             status.reason = _short(failure or "failed")
             continue
         kept = []
+        label = getattr(searched[source], "egress_label", None)
         for entity in list(result.entities)[:limit]:
+            egress = "local" if source in plan.local else plan.egress
+            if isinstance(label, str) and label:
+                egress = label
             row = entity_row(
                 entity,
                 source=source,
                 query=plan.query,
-                egress="local" if source in plan.local else plan.egress,
+                egress=egress,
                 retrieved_at=retrieved_at,
                 adapter=searched[source],
             )
@@ -415,6 +426,9 @@ async def run_search(
             continue
         status.total = result.total_results
         status.status = OK if kept else NO_RESULTS
+        partial = (result.raw_response or {}).get("partial_failure")
+        if isinstance(partial, str) and partial:
+            status.reason = _short(partial)  # answered, but not every part of it did
         if not kept and status.older_than_since:
             status.reason = f"{status.older_than_since} result(s) older than --since"
         elif not kept:

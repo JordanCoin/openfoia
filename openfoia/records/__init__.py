@@ -25,6 +25,7 @@ from .opencorporates import OpenCorporatesAdapter
 from .opensanctions import OpenSanctionsAdapter
 from .propublica_nonprofit import ProPublicaNonprofitAdapter
 from .regulations import RegulationsGovAdapter
+from .searxng import WebSearchAdapter
 from .sec_edgar import SECEdgarAdapter
 from .socrata import SocrataAdapter
 from .usaspending import USASpendingAdapter
@@ -100,6 +101,7 @@ def _auto_register() -> None:
     register("opensanctions", OpenSanctionsAdapter)
     register("aleph", AlephAdapter)
     register("companieshouse", CompaniesHouseAdapter)
+    register("web", WebSearchAdapter)
     register("ckan", CKANAdapter)
     register("socrata", SocrataAdapter)
 
