@@ -1,4 +1,4 @@
-"""HTTPS calls to delivery providers (Twilio, Lob) through the egress choke point.
+"""HTTPS calls to delivery providers (Twilio, Lob, MailmanAPI) through the egress choke point.
 
 The providers' Python SDKs make their own HTTP connections, outside
 openfoia.net: they would ignore Tor mode (and honour HTTP(S)_PROXY from the
@@ -58,7 +58,8 @@ async def api_request(
     method: str,
     url: str,
     *,
-    auth: tuple[str, str],
+    auth: tuple[str, str] | None = None,
+    headers: dict[str, str] | None = None,
     data: dict[str, str] | None = None,
     json: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
@@ -73,7 +74,9 @@ async def api_request(
     """
     async with egress_client(egress, timeout=API_TIMEOUT, follow_redirects=False) as client:
         try:
-            response = await client.request(method, url, auth=auth, data=data, json=json)
+            response = await client.request(
+                method, url, auth=auth, headers=headers, data=data, json=json
+            )
         except (
             httpx.ConnectError,
             httpx.ConnectTimeout,

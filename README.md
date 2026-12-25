@@ -77,7 +77,7 @@ openfoia request mark REQ-2026-001 denied              # starts the appeal clock
 | **Cases and citations** | One case per question: searches, documents, findings (says / infer / speculation) with document and page, exported as a cited report |
 | **Any US jurisdiction** | Federal FOIA plus all 50 states and DC: statute, clock, fees, residency and appeal path per law, sourced from the RCFP Open Government Guide, with a verified flag and sources on every file. Add a school district, city, county or university as a public body under its state law |
 | **Request clocks** | Response, extension, tolling, appeal and still-interested deadlines computed from the law that applies, never from a federal default. `deadlines check` tells you what is overdue |
-| **File requests** | Email, fax (Twilio), physical mail (Lob) to 53 federal agencies or any body you add |
+| **File requests** | Email, fax (Twilio), physical mail (Lob, or MailmanAPI without an account) to 53 federal agencies or any body you add |
 | **Data interchange** | Import/export FollowTheMoney format (Aleph, OpenAleph, OpenSanctions) |
 | **Encrypted storage** | SQLCipher AES-256. Decoy profile mode |
 | **Forensic purge** | 3-pass overwrite, shell history scrub, free space fill |
