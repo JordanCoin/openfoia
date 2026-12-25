@@ -387,9 +387,15 @@ class LobMailGateway(DeliveryGateway):
 
         sender_block = "<br>\n        ".join(sender_parts)
 
+        # The templates return a whole letter, with its own date, addresses, greeting
+        # and signature. Print that from its greeting on instead of inside a second
+        # letter. Their **bold** marks are for screens, not paper.
+        greeting = re.search(r"^Dear\b.*[:,][ \t]*$", payload.body, re.MULTILINE)
+        letter_text = payload.body[greeting.start() :] if greeting else payload.body
+
         # Format body paragraphs as HTML
         body_paragraphs = ""
-        for para in payload.body.split("\n\n"):
+        for para in letter_text.replace("**", "").split("\n\n"):
             text = para.strip()
             if text:
                 # Escape HTML entities
@@ -400,6 +406,40 @@ class LobMailGateway(DeliveryGateway):
                     .replace("\n", "<br>")
                 )
                 body_paragraphs += f"        <p>{text}</p>\n"
+
+        if greeting:
+            opening = '    <div class="body">\n'
+            closing = "    </div>\n"
+        else:
+            opening = """    <div class="salutation">
+        Dear FOIA Officer,
+    </div>
+
+    <div class="body">
+        <p>This is a request under the Freedom of Information Act (FOIA), 5 U.S.C. &sect; 552.</p>
+
+"""
+            closing = f"""
+        <p>I request a fee waiver for this request. Disclosure of the requested information
+        is in the public interest because it is likely to contribute significantly to public
+        understanding of the operations or activities of the government and is not primarily
+        in my commercial interest.</p>
+
+        <p>If my request is denied in whole or in part, I ask that you justify all deletions
+        by reference to specific exemptions of the Act. I expect a response within 20 business
+        days as the statute requires.</p>
+
+        <p>Thank you for your prompt attention to this matter.</p>
+    </div>
+
+    <div class="closing">
+        Respectfully submitted,
+    </div>
+
+    <div class="signature">
+        {_esc(sender_name)}
+    </div>
+"""
 
         # Format recipient address for the letter
         recipient_addr = payload.recipient_address.replace("\n", "<br>")
@@ -473,34 +513,7 @@ class LobMailGateway(DeliveryGateway):
         Re: Freedom of Information Act Request &mdash; {_esc(payload.subject)}
     </div>
 
-    <div class="salutation">
-        Dear FOIA Officer,
-    </div>
-
-    <div class="body">
-        <p>This is a request under the Freedom of Information Act (FOIA), 5 U.S.C. &sect; 552.</p>
-
-{body_paragraphs}
-        <p>I request a fee waiver for this request. Disclosure of the requested information
-        is in the public interest because it is likely to contribute significantly to public
-        understanding of the operations or activities of the government and is not primarily
-        in my commercial interest.</p>
-
-        <p>If my request is denied in whole or in part, I ask that you justify all deletions
-        by reference to specific exemptions of the Act. I expect a response within 20 business
-        days as the statute requires.</p>
-
-        <p>Thank you for your prompt attention to this matter.</p>
-    </div>
-
-    <div class="closing">
-        Respectfully submitted,
-    </div>
-
-    <div class="signature">
-        {_esc(sender_name)}
-    </div>
-
+{opening}{body_paragraphs}{closing}
     <div class="legal-notice">
         Sent via certified mail with return receipt requested.
     </div>
