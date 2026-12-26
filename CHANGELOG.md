@@ -12,6 +12,16 @@ exhaustive lists.
 
 ### Added
 
+- Physical mail without an account: with `OPENFOIA_MAIL_PROVIDER=mailmanapi`,
+  `openfoia request send -m mail` drafts the letter at MailmanAPI and prints a
+  private link, where you check it and pay by card (Certified Mail with an
+  electronic return receipt). Nothing is mailed or charged before that. Lob
+  stays the default. In Tor mode the call goes through Tor or is not made.
+- Mailed letters made from a template (`-t standard`) are no longer wrapped in a
+  second letter with its own greeting, fee waiver and signature, and no longer
+  print `**` marks. This applies to Lob too.
+- `openfoia request mark <request> sent` records a request you sent outside
+  `request send`, and starts its clock.
 - A `web` source: general web search through a SearXNG instance you choose
   (`OPENFOIA_SEARXNG_URL`, or `"records": {"searxng_url": ...}` in
   config.json). It works in `openfoia search`, `records search -s web`, the

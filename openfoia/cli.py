@@ -1249,6 +1249,7 @@ def request_status(
 
 
 MARK_EVENTS = (
+    "sent",
     "acknowledged",
     "extended",
     "tolled",
@@ -1275,6 +1276,7 @@ def request_mark(
     """Record a lifecycle event and recompute the clocks from the jurisdiction's rule.
 
     Examples:
+        openfoia request mark REQ-1 sent --on 2026-10-14
         openfoia request mark REQ-1 acknowledged --on 2026-10-20
         openfoia request mark REQ-1 extended
         openfoia request mark REQ-1 tolled --until 2026-11-01
@@ -1313,7 +1315,7 @@ def request_mark(
         if not req:
             rprint(f"[red]Request '{_safe(request_id)}' not found.[/red]")
             raise typer.Exit(1)
-        if event != "closed" and not req.sent_at:
+        if event not in ("closed", "sent") and not req.sent_at:
             rprint("[red]Request has not been sent; no clock is running.[/red]")
             raise typer.Exit(1)
         if req.status == RequestStatus.CLOSED and event in ("denied", "appealed", "received"):
@@ -1322,8 +1324,14 @@ def request_mark(
         if event == "appealed" and req.status != RequestStatus.DENIED and not force:
             rprint("[red]No denial recorded; mark it denied first, or pass --force.[/red]")
             raise typer.Exit(1)
+        if event == "sent" and req.status != RequestStatus.DRAFT:
+            rprint("[red]Request is already recorded as sent.[/red]")
+            raise typer.Exit(1)
         detail = ""
-        if event == "acknowledged":
+        if event == "sent":
+            req.sent_at = when
+            req.status = RequestStatus.SENT
+        elif event == "acknowledged":
             req.acknowledged_at = when
             if req.status == RequestStatus.SENT:
                 req.status = RequestStatus.ACKNOWLEDGED
@@ -1434,7 +1442,9 @@ def request_send(
     Supports three delivery methods:
     - email (default): Send via SMTP. Requires SMTP configuration.
     - fax: Send via Twilio fax. Requires Twilio credentials.
-    - mail: Send physical letter via Lob. Requires Lob API key.
+    - mail: Send physical letter via Lob. Requires Lob API key. Or, with
+      OPENFOIA_MAIL_PROVIDER=mailmanapi and no account, make a draft that you
+      approve and pay for on a web page.
 
     In Tor mode (network.tor, or --tor) all three go through Tor and fail
     closed: if Tor is not running, or the provider refuses Tor, nothing is
@@ -1460,10 +1470,15 @@ def request_send(
         openfoia request send -a FBI -s "Records" -t standard -n "Jane" -e j@x.com --direct
     """
     from .db import get_db_path, get_session  # lazy: startup time
-    from .gateways.base import DeliveryPayload  # lazy: startup time
+    from .gateways.base import DeliveryPayload, DeliveryStatus  # lazy: startup time
 
     if method not in ("email", "fax", "mail"):
         rprint(f"[red]Unknown method '{_safe(method)}'. Use: email, fax, mail[/red]")
+        raise typer.Exit(1)
+
+    mail_provider = os.environ.get("OPENFOIA_MAIL_PROVIDER", "lob").strip().lower()
+    if method == "mail" and mail_provider not in ("lob", "mailmanapi"):
+        rprint(f"[red]Unknown mail provider '{_safe(mail_provider)}'. Use: lob, mailmanapi[/red]")
         raise typer.Exit(1)
 
     # Get agency from database
@@ -1562,11 +1577,16 @@ def request_send(
         est_cost = est_pages * TwilioFaxGateway.COST_PER_PAGE_CENTS
         rprint(f"[cyan]Est. Cost:[/cyan] ${est_cost / 100:.2f} ({est_pages} pages @ $0.07/page)")
     elif method == "mail":
-        from .gateways.mail import LobMailGateway  # lazy: startup time
-
         est_pages = max(1, len(body) // 3000 + 1)
-        est_cost = 63 + max(0, (est_pages - 1) * 15) + 400 + 50  # certified + return envelope
-        rprint(f"[cyan]Est. Cost:[/cyan] ${est_cost / 100:.2f} ({est_pages} pages, certified mail)")
+        if mail_provider == "mailmanapi":
+            from .gateways.mailmanapi import MailmanAPIGateway  # lazy: startup time
+
+            est_cost = MailmanAPIGateway({}).estimate_cost(payload)
+            extra = "certified mail with return receipt"
+        else:
+            est_cost = 63 + max(0, (est_pages - 1) * 15) + 400 + 50  # certified + return envelope
+            extra = "certified mail"
+        rprint(f"[cyan]Est. Cost:[/cyan] ${est_cost / 100:.2f} ({est_pages} pages, {extra})")
 
     rprint("─" * 50)
 
@@ -1653,17 +1673,19 @@ def request_send(
 
     elif method == "mail":
         from .gateways.mail import LobMailGateway  # lazy: startup time
+        from .gateways.mailmanapi import MailmanAPIGateway  # lazy: startup time
 
         lob_api_key = os.environ.get("OPENFOIA_LOB_API_KEY")
 
-        if not lob_api_key:
+        if not lob_api_key and mail_provider == "lob":
             mail_config = config.get("mail", {})
             lob_api_key = lob_api_key or mail_config.get("api_key") or mail_config.get("_api_key")
 
-        if not lob_api_key:
+        if not lob_api_key and mail_provider == "lob":
             rprint("[red]Lob API key not configured for physical mail delivery.[/red]")
             rprint("[dim]Set environment variable: OPENFOIA_LOB_API_KEY[/dim]")
             rprint("[dim]Or run 'openfoia config --init'[/dim]")
+            rprint("[dim]Or set OPENFOIA_MAIL_PROVIDER=mailmanapi to mail without an account[/dim]")
             raise typer.Exit(1)
 
         # Return address from config or environment
@@ -1676,14 +1698,18 @@ def request_send(
             )
             raise typer.Exit(1)
 
-        gateway = LobMailGateway(
-            api_key=lob_api_key,
-            return_address=return_addr,
-            egress=policy,
-        )
+        if mail_provider == "mailmanapi":
+            gateway = MailmanAPIGateway(return_address=return_addr, egress=policy)
+        else:
+            gateway = LobMailGateway(
+                api_key=lob_api_key,
+                return_address=return_addr,
+                egress=policy,
+            )
 
     # Say how it is routed, and what each route does not hide.
-    provider = {"email": "your mail server", "fax": "Twilio", "mail": "Lob"}[method]
+    mail_company = "MailmanAPI" if mail_provider == "mailmanapi" else "Lob"
+    provider = {"email": "your mail server", "fax": "Twilio", "mail": mail_company}[method]
     if policy.is_tor:
         _check_tor_or_exit(policy)  # fail closed before anything is sent
         rprint(
@@ -1749,6 +1775,16 @@ def request_send(
                         rprint(f"  [yellow]{NO_CLOCK}; no due date set.[/yellow]")
 
         rprint("\n[dim]Save this reference to track your request.[/dim]")
+    elif result.status is DeliveryStatus.PENDING:
+        meta = result.metadata or {}
+        rprint("[bold yellow]Letter drafted. Nothing has been mailed or charged yet.[/bold yellow]")
+        if result.cost_cents:
+            rprint(f"  Price: ${result.cost_cents / 100:.2f}, printing and postage included")
+        if meta.get("address_warning"):
+            rprint(f"  [yellow]Address: {_safe(meta['address_warning'])}[/yellow]")
+        rprint("  Check the letter, then approve and pay for it here (the link is private):")
+        print(f"  {meta.get('approval_url')}")
+        rprint("\n[dim]Once it is paid for, record it: openfoia request mark <request> sent[/dim]")
     else:
         rprint("[bold red]Failed to send[/bold red]")
         rprint(f"  Error: {_safe(result.error_message)}")

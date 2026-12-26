@@ -943,17 +943,27 @@ Send FOIA requests via three channels:
 | Email | SMTP | Free | `openfoia config --init` |
 | Fax | Twilio | $0.07/page | Set `OPENFOIA_TWILIO_ACCOUNT_SID` |
 | Mail | Lob | ~$1/letter | Set `OPENFOIA_LOB_API_KEY` |
+| Mail | MailmanAPI | from $13.16, Certified Mail with return receipt | Set `OPENFOIA_MAIL_PROVIDER=mailmanapi`. No account or key |
+
+Both mail providers need your return address in `mail.return_address`. Lob
+mails at once. MailmanAPI makes a free draft and `request send` prints a
+private link, where you check the letter and pay by card; nothing is mailed
+before that. The request stays a draft until you run `openfoia request mark
+<request> sent`, which starts the agency's clock.
 
 **With Tor mode on** (`network.tor`, or `--tor` for one run), all three are
 sent through Tor: email over SMTP through the Tor SOCKS proxy, fax and mail
-to the Twilio and Lob APIs through it (this needs `openfoia install-extras
+to the Twilio, Lob and MailmanAPI APIs through it (this needs `openfoia install-extras
 tor`). If Tor is not running, `request send` stops before sending; if Tor or
 the provider refuses the connection, the send fails. It never falls back to a
 direct connection. Many mail providers refuse logins from Tor exit addresses,
 and Tor exits often block SMTP ports. If yours does, `--direct` sends that one
 request without Tor, from your real IP address, and says so.
 
-Tor hides your IP address from the mail server, Twilio or Lob. It does not
+The MailmanAPI approval page opens in your own browser: use Tor Browser there
+too if you need it. Your card identifies you either way.
+
+Tor hides your IP address from the mail server, Twilio, Lob or MailmanAPI. It does not
 make you anonymous to them: your SMTP login or API key, the billing account
 behind it, and the name, email and return address in the request identify
 you to the provider and to the agency.
